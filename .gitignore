@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+env/
+venv/
+ENV/
+.env
+.env.local
+
+# Large Files (Weights)
+*.weights
+*.h5
+*.onnx
+
+# Documentation Artifacts (Optional, but keep PDFs if they are the only docs)
+# *.pdf 
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Project specific
+reminders.json
+*.zip
+.git/
+!/.git/ # Don't ignore the root .git if we create it, but ignore nested ones
+Robot/.git/
