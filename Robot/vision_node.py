@@ -13,22 +13,25 @@ import struct
 import json
 import torch
 from ultralytics import YOLO
+from dotenv import load_dotenv
+
+# Load environment variables from .env or .env.local file
+load_dotenv(".env.local")
+load_dotenv()
 
 # =========================================================
-# NETWORK CONFIGURATION - [IMPORTANT: UPDATE THESE!]
+# NETWORK CONFIGURATION - [UPDATE IN .env.local]
 # =========================================================
 # 1. CONTROL_NODE_IP: The WiFi IP of the Laptop running esp_voice_server.py
-#    - Open cmd on that laptop, type 'ipconfig', look for IPv4 Address.
-CONTROL_NODE_IP = "192.168.137.1"  
+CONTROL_NODE_IP = os.environ.get("CONTROL_NODE_IP", "YOUR_LAPTOP_IP")
 
-CONTROL_NODE_PORT = 5000
+CONTROL_NODE_PORT = int(os.environ.get("CONTROL_NODE_PORT", 5000))
 
 # =========================================================
-# CAMERA CONFIGURATION - [IMPORTANT: UPDATE THIS!]
+# CAMERA CONFIGURATION - [UPDATE IN .env.local]
 # =========================================================
 # 2. PHONE_CAM_URL: The URL from your 'IP Webcam' app on the phone
-#    - Format: http://<PHONE_IP>:8080/video
-PHONE_CAM_URL = "http://192.168.0.113:8080/video" # [FIXED IP] Do not change unless phone IP changes 
+PHONE_CAM_URL = os.environ.get("PHONE_CAM_URL", "http://YOUR_PHONE_IP:8080/video")
 
 # =========================================================
 # FORCE OPENVINO -> NPU (Fallbacks handled by OpenVINO)

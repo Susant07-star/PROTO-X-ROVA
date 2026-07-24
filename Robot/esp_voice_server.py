@@ -11,23 +11,19 @@ import pyttsx3
 import numpy as np
 import cv2
 import aiohttp
-from aiohttp import web # Added for Web Interface
-import asyncio # moved up
+from aiohttp import web
 from ultralytics import YOLO
 from dotenv import load_dotenv
 from openai import AsyncOpenAI
-# Removed OpenAI API Key import
 from faster_whisper import WhisperModel, download_model
 import speech_recognition as sr
-import numpy as np
 import threading
 import queue
 import msvcrt
 import sys
-import io
 import python_weather
-import geocoder # For IP-based location
-import json # Added for Vision Node JSON parsing
+import geocoder
+import json
 
 # If you see the DLL error again, try:
 # Fix 2: Add Windows Defender Exception
@@ -35,6 +31,8 @@ import json # Added for Vision Node JSON parsing
 # pip install av --force-reinstall
 
 
+# Load environment variables from .env or .env.local file
+load_dotenv(".env.local")
 load_dotenv()
 os.environ["HF_HUB_DISABLE_SYMLINKS_WARNING"] = "1" # Suppress HF Warning
 
@@ -54,8 +52,6 @@ ROBOT_STATE = {
 }
 
 latest_frame = None # Global variable to store latest JPEG frame
-
-client_socket = None # Global reference for Web API
 
 client_socket = None # Global reference for Web API
 current_interaction_id = 0 # Counter to track latest user interaction for TTS cancellation
@@ -301,8 +297,10 @@ ARM_PORT = 4001  # New Port for Arms
 # DEEPGRAM & OPENAI KEYS REMOVED - FULL LOCAL MODE
 # If you need them back, check previous versions.
 
-# Secondary API (Ollama on other PC) - UPDATE THIS IP
-OLLAMA_IP = "192.168.137.205"
+# Secondary API (Ollama on another PC) - UPDATE THIS IP or set OLLAMA_IP env var
+# Run 'ipconfig' on the PC running Ollama to find its IP address.
+# Example: export OLLAMA_IP=192.168.1.200  (Linux/Mac) or set via .env file
+OLLAMA_IP = os.environ.get("OLLAMA_IP", "YOUR_OLLAMA_PC_IP")  # <--- REPLACE OR SET ENV VAR
 OLLAMA_BASE_URL = f"http://{OLLAMA_IP}:11434/v1"
 # SWITCHING TO 1.5B MODEL (Emergency CPU Fix)
 # The 7B model is choking your CPU (100% usage). 
@@ -360,35 +358,48 @@ async def handle_video_feed(request):
     
     return response
 
+# Whitelist of valid single-character motor commands
+ALLOWED_MOVE_CMDS = {'F', 'B', 'L', 'R', 'S', 'X'}
+MAX_DURATION_MS = 10000  # Maximum 10 seconds per command
+
 async def handle_move(request):
     global command_queue_ref, main_robot_socket
     try:
         data = await request.json()
         cmd = data.get('cmd')
-        duration = int(data.get('duration', 0))
-        
+        duration = data.get('duration', 0)
+
+        # --- INPUT VALIDATION ---
+        # 1. Validate command against whitelist
+        if not cmd or str(cmd).upper() not in ALLOWED_MOVE_CMDS:
+            print(f"❌ REJECTED invalid cmd: {cmd!r}")
+            return web.json_response({'status': 'error', 'msg': f'Invalid command. Allowed: {ALLOWED_MOVE_CMDS}'}, status=400)
+
+        cmd = str(cmd).upper()  # Normalize to uppercase
+
+        # 2. Validate and clamp duration
+        try:
+            duration = int(duration)
+        except (TypeError, ValueError):
+            duration = 0
+        duration = max(0, min(duration, MAX_DURATION_MS))  # Clamp 0..10000ms
+
         print(f"\n🌐 WEB MOVE REQUEST RECEIVED:")
         print(f"   Command: {cmd}")
         print(f"   Duration: {duration}ms")
         print(f"   Queue exists: {command_queue_ref is not None}")
         print(f"   Socket exists: {main_robot_socket is not None}")
-        
-        if cmd and command_queue_ref:
+
+        if command_queue_ref:
             print(f"✅ Enqueueing command: {cmd} ({duration}ms)")
             await command_queue_ref.put((cmd, duration))
             print(f"✅ Command queued successfully!")
             return web.json_response({'status': 'ok'})
         else:
-            error_msg = []
-            if not cmd:
-                error_msg.append("No command provided")
-            if not command_queue_ref:
-                error_msg.append("Command queue not initialized")
-            print(f"❌ ERROR: {', '.join(error_msg)}")
-            return web.json_response({'status': 'error', 'msg': ' | '.join(error_msg)}, status=400)
+            print(f"❌ ERROR: Command queue not initialized")
+            return web.json_response({'status': 'error', 'msg': 'Command queue not initialized'}, status=503)
     except Exception as e:
         print(f"❌ EXCEPTION in handle_move: {e}")
-        import traceback
         traceback.print_exc()
         return web.json_response({'status': 'error', 'msg': str(e)}, status=500)
 
@@ -556,7 +567,6 @@ def init_tts_engine():
     engine.setProperty('rate', 170) # Slightly faster
     return engine
 
-    return engine
 
 # =========================================================
 # VISION NODE INTEGRATION (Receiver Classes)
@@ -589,6 +599,12 @@ class PacketReceiver:
 
         if magic != b'RV':
             raise ValueError(f"Invalid magic bytes: {magic}")
+
+        # ✅ SECURITY: Reject unreasonably large payloads before allocating memory.
+        # Prevents a malicious sender from claiming a 4GB payload and exhausting RAM.
+        MAX_PAYLOAD_BYTES = 512 * 1024  # 512 KB max per packet
+        if size > MAX_PAYLOAD_BYTES:
+            raise ValueError(f"Payload size {size} exceeds limit of {MAX_PAYLOAD_BYTES} bytes")
 
         # Read payload
         payload = self.recv_exact(size)
@@ -797,7 +813,7 @@ async def command_execution_worker(client_socket, command_queue):
                 cmd_packet = f"CMD:{cmd_char}\n".encode('ascii')
 
             # Send to Robot
-            loop = asyncio.get_event_loop()
+            loop = asyncio.get_running_loop()
             try:
                 if client_socket:
                     await loop.sock_sendall(client_socket, cmd_packet)
@@ -846,7 +862,7 @@ async def stream_audio_to_esp32(audio_stream, client_socket, interaction_id):
                 break
 
             if client_socket:
-                await asyncio.get_event_loop().sock_sendall(client_socket, chunk)
+                await asyncio.get_running_loop().sock_sendall(client_socket, chunk)
             else:
                  # Robot offline, just simulate delay
                  pass
@@ -1163,7 +1179,13 @@ async def main():
         #     print("⚠️ Knowledge Base NOT Found (Using empty)")
         #     pass
 
-        local_model_path = r"e:\music\tiny_model"
+        # Check for local model override via environment variable or well-known relative path
+        # To use a local model: set LOCAL_WHISPER_MODEL_PATH env var, or place model
+        # in a 'whisper_model/' folder next to this script.
+        local_model_path = os.environ.get(
+            "LOCAL_WHISPER_MODEL_PATH",
+            os.path.join(os.path.dirname(os.path.abspath(__file__)), "whisper_model")
+        )
         model_file = os.path.join(local_model_path, "model.bin")
         
         if os.path.exists(model_file):
@@ -1262,7 +1284,7 @@ async def main():
             
             try:
                 # Accept connection
-                loop = asyncio.get_event_loop()
+                loop = asyncio.get_running_loop()
                 client_socket, addr = await loop.sock_accept(server_socket)
                 
                 # Set socket options
@@ -1287,8 +1309,10 @@ async def main():
                             # Handle BLOCKED
                             if b"BLOCKED:" in buffer:
                                 print("\n⚠️ ROBOT BLOCKED BY OBSTACLE!")
-                                await speak_text("Obstacle detected, cannot move forward.", client_socket)
-                                buffer = buffer.replace(b"BLOCKED:", b"") # Consume
+                                # interaction_id=0 is a reserved system-level ID that won't
+                                # be cancelled by normal user interactions.
+                                await speak_text("Obstacle detected, cannot move forward.", client_socket, 0)
+                                buffer = buffer.replace(b"BLOCKED:", b"")  # Consume
                                 
                             # Handle TEMP (Format: TEMP:45.2\n)
                             # Simple regex or split could work, but let's try direct parsing if frame is clean

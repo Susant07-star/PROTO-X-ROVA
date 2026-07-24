@@ -468,7 +468,12 @@ function setupChat() {
     function appendMessage(role, text) {
         const msgDiv = document.createElement('div');
         msgDiv.className = `message ${role}`;
-        msgDiv.innerHTML = `<div class="bubble">${text}</div>`;
+        // ✅ SECURITY: Use textContent (not innerHTML) to prevent XSS.
+        // Any script tags or HTML in AI responses are rendered as plain text.
+        const bubble = document.createElement('div');
+        bubble.className = 'bubble';
+        bubble.textContent = text;
+        msgDiv.appendChild(bubble);
         history.appendChild(msgDiv);
         history.scrollTop = history.scrollHeight;
     }

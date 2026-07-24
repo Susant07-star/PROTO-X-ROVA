@@ -4,10 +4,13 @@
 #include <climits>
 #include <cmath>
 
-// WiFi Configuration
-const char *ssid = "DigitalSusant";
-const char *password = "thisisthewifi";
-const char *serverIP = "192.168.137.1";
+// WiFi Configuration - UPDATE THESE before flashing!
+// Your WiFi network name (SSID) and password.
+// serverIP = the IP of the laptop running esp_voice_server.py
+//            (run 'ipconfig' on that laptop, look for IPv4 Address)
+const char *ssid     = "YOUR_WIFI_SSID";      // <-- REPLACE
+const char *password = "YOUR_WIFI_PASSWORD";  // <-- REPLACE
+const char *serverIP = "YOUR_LAPTOP_IP";      // <-- REPLACE (e.g. 192.168.1.100)
 const int serverPort = 4000;
 
 WiFiClient client;

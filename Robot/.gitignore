@@ -205,3 +205,44 @@ cython_debug/
 marimo/_static/
 marimo/_lsp/
 __marimo__/
+
+# =========================================================
+# ROVA Robot - Project Specific
+# =========================================================
+
+# Personal data / runtime state - do NOT commit
+reminders.json
+
+# Temporary TTS audio files generated at runtime
+temp_tts_*.wav
+
+# Machine Learning model files (large binaries - download separately)
+*.pt
+*_openvino_model/
+*_openvino_model/**
+
+# Kaldi ASR model directory (large binary assets)
+model/am/
+model/conf/
+model/graph/
+model/ivector/
+
+# Local Whisper model cache
+whisper_model/
+
+# Environment configuration (contains sensitive IPs/keys)
+.env
+.env.local
+
+# Arduino build artifacts
+*.elf
+*.bin
+*.hex
+build/
+
+# OpenCV / Python cache in project dir
+.cache/
+
+# OS artifacts
+Thumbs.db
+Desktop.ini
