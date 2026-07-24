@@ -1,92 +1,179 @@
-# 🤖 PROTO-X-ROVA: Advanced AI Humanoid Assistant
-
-![ROVA Header](./Rova%20image.jpeg)
-
-**ROVA** (Robot with Voice and Vision Analysis) is a state-of-the-art, AI-powered humanoid robotic platform. Developed by a team of visionary students from Takshashila Academy, ROVA integrates high-torque mechanical engineering with a modern, local-first AI software stack.
+<div align="center">
+  <img src="docs/hero_banner.png" alt="ROVA - AI Robot Concept Banner" width="100%" />
+  
+  # 🤖 PROTO-X-ROVA: Advanced AI Humanoid Assistant
+  
+  **Voice Interaction • Computer Vision • Autonomous Navigation • IoT Robotics**
+  
+  [![Python](https://img.shields.io/badge/Python-3.10+-blue.svg)](https://www.python.org/)
+  [![C++](https://img.shields.io/badge/C++-ESP32-green.svg)](https://isocpp.org/)
+  [![Ollama](https://img.shields.io/badge/AI-Ollama%20Local-orange.svg)](https://ollama.ai/)
+  [![YOLO](https://img.shields.io/badge/Vision-YOLOv8-yellow.svg)](https://ultralytics.com/)
+</div>
 
 ---
 
-## 🌟 Key Features
+## 🌟 Overview
 
-- **🗣️ Natural Voice Interaction**: Real-time communication using local or cloud-based Large Language Models (LLMs).
-- **👁️ Computer Vision**: Real-time object recognition and obstacle avoidance powered by YOLO.
-- **🦾 Precision Control**: Heavy-duty 4-wheel drive system with high-current BTS7960 motor drivers.
-- **🌐 Web Dashboard**: Live telemetry, video streaming, and remote control interface.
-- **⚡ Local-First Intelligence**: Designed to run entirely on local hardware (Ollama, Whisper, YOLO) for maximum privacy and low latency.
+**ROVA** (Robot with Voice and Vision Analysis) is a state-of-the-art, open-source, AI-powered robotic platform. Developed by a team of visionary students from Takshashila Academy, ROVA integrates high-torque mechanical engineering with a modern, local-first AI software stack.
+
+Designed to run completely autonomously without relying on cloud APIs, ROVA combines local Large Language Models (LLMs), real-time computer vision, and edge computing (ESP32) to create a robot that can see, hear, speak, and interact with its environment.
+
+<div align="center">
+  <img src="Rova%20image.jpeg" alt="The Real ROVA Robot Prototype" width="80%" style="border-radius: 10px;" />
+  <p><i>The real PROTO-X-ROVA physical prototype in action</i></p>
+</div>
+
+---
+
+## ✨ Key Features
+- **🗣️ Natural Voice Interaction:** Uses `faster-whisper` for offline Speech-to-Text and `pyttsx3` for Text-to-Speech. Real-time communication using local or cloud LLMs.
+- **🧠 Local AI Brain:** Powered by local models via **Ollama (Qwen2.5)**, ensuring complete privacy and zero API costs.
+- **👁️ Real-Time Vision:** Utilizes `ultralytics` YOLO models for real-time object detection and obstacle avoidance via a smartphone IP webcam.
+- **🦾 Precision Control:** Heavy-duty 4-wheel drive system with high-current BTS7960 motor drivers and dual ESP32 architecture for controlling multi-axis servo arms.
+- **🌐 Web Dashboard:** A sleek local web interface for manual control, live telemetry, video streaming, and remote interaction.
+
+---
+
+## 🏗️ Architecture
+
+ROVA operates on a decentralized, microservice-like architecture designed for low-latency robotics:
+
+```mermaid
+graph TD
+    subgraph "Main Server (Laptop/PC)"
+        A[Voice & Brain Node\n'esp_voice_server.py']
+        B[Vision Node\n'vision_node.py']
+        O[Ollama Server\nLLM Engine]
+    end
+
+    subgraph "Edge Hardware (ESP32)"
+        C[Chassis & Audio ESP32\n'sketch_jan13a.ino']
+        D[Arm Controller ESP32\n'arm_controller.ino']
+    end
+    
+    subgraph "External Sensors"
+        P[Smartphone\nIP Webcam App]
+    end
+
+    A <-->|Audio Stream & TCP Commands| C
+    A <-->|TCP Commands| D
+    A <-->|Prompts & Responses| O
+    P -->|Video Stream| B
+    B -->|Obstacle/Detection Events| A
+```
 
 ---
 
 ## 🛠️ Hardware Stack
 
+To build your own ROVA, you will need:
+
 | Component | Specification |
 |-----------|---------------|
-| **Microcontroller** | ESP32 Dev Board |
+| **Microcontrollers** | 2x ESP32 Dev Boards (Chassis & Arms) |
 | **Drive Motors** | 4x GH37-385 (12V DC, 100 RPM, Geared) |
 | **Motor Drivers** | 2x BTS7960 (43A High-Current Bridge) |
+| **Arm Servos** | SG90 / MG996R + PCA9685 PWM Controller |
 | **Power System** | 12V LiPo/Lead-acid with LM2596 Buck Converters |
 | **Audio Input** | I2S Microphone (INMP441) |
-| **Audio Output** | I2S Speaker (MAX98357A) |
-| **Vision** | ESP32-CAM / PC-Hosted Camera Node |
-
----
-
-## 💻 Software Architecture
-
-The ROVA system is divided into two primary layers:
-
-### 1. Firmware (ESP32 / Arduino)
-- Real-time motor PWM control.
-- Full-duplex I2S audio streaming.
-- Low-latency TCP/Serial communication.
-
-### 2. AI Server (Python)
-- **STT**: `faster-whisper` (Local) or `Deepgram` (Cloud).
-- **Reasoning**: `Ollama (Qwen2.5)` (Local) or `GPT-4o` (Cloud).
-- **Vision**: `Ultralytics YOLOv8` for object detection.
-- **Interface**: `Aiohttp`-based web dashboard for monitoring.
-
----
-
-## 📂 Project Structure
-
-```text
-.
-├── Robot/                  # Firmware and hardware control logic
-├── STT_Reasoning_TTS/      # Voice AI server logic (Cloud-based version)
-├── Vision/                 # Object detection and camera logic
-├── Rova image.jpeg         # Project showcase image
-├── .env.example            # Template for API keys and configuration
-└── .gitignore              # Professional Git exclusion rules
-```
+| **Audio Output** | I2S Amplifier (MAX98357A) + Speaker |
+| **Vision** | Smartphone running IP Webcam / ESP32-CAM |
 
 ---
 
 ## 🚀 Getting Started
 
-### 1. Prerequisites
+Follow these instructions to set up the software environment for ROVA.
+
+### 1. Prerequisites & Cloning
 - Python 3.10+
 - Arduino IDE / PlatformIO
 - [Ollama](https://ollama.com/) (For local AI)
 
-### 2. Installation
 ```bash
-# Clone the repository
-git clone https://github.com/yourusername/PROTO-X-ROVA.git
-cd PROTO-X-ROVA
+git clone https://github.com/Susant07-star/PROTO-X-ROVA.git
+cd PROTO-X-ROVA/Robot
+```
+
+### 2. Python Environment Setup
+```bash
+python -m venv venv
+# Windows:
+venv\Scripts\activate
+# Linux/Mac:
+source venv/bin/activate
 
 # Install dependencies
-pip install -r Robot/requirements.txt
+pip install -r requirements.txt
 ```
 
-### 3. Configuration
-Copy `.env.example` to `.env` and fill in your credentials:
+### 3. Environment Configuration
+ROVA uses a `.env.local` file to manage IP addresses securely without hardcoding them into the repository.
+
 ```bash
-cp .env.example .env
+cp .env.example .env.local
 ```
+Open `.env.local` in a text editor and fill in your specific IP addresses:
+- `CONTROL_NODE_IP`: The IP of the laptop running the Python server.
+- `PHONE_CAM_URL`: The URL of your smartphone's IP Webcam app.
+- `OLLAMA_IP`: The IP of the machine running the Ollama server.
 
-### 4. Large Files
-> [!NOTE]
-> The YOLO weights file (`yolov3.weights`) is excluded from this repository due to size limits. You can download it from the official [YOLO website](https://pjreddie.com/darknet/yolo/) and place it in the `Vision/` folder.
+### 4. Install Ollama (The Brain)
+1. Install [Ollama](https://ollama.ai/).
+2. Pull a lightweight model suitable for edge inference (e.g., Qwen or Llama3):
+   ```bash
+   ollama run qwen:0.5b
+   ```
+
+---
+
+## 💻 Running the System
+
+You must start the system in a specific order to ensure all nodes connect successfully. All commands should be run from the `Robot/` directory.
+
+### Step 1: Start the Voice & Brain Server
+```bash
+python esp_voice_server.py
+```
+*You should see a message indicating the TCP server is listening on port 4000.*
+
+### Step 2: Start the Vision Node
+In a new terminal window (with your virtual environment activated):
+```bash
+python vision_node.py
+```
+*Ensure your smartphone IP Webcam app is running before starting this script.*
+
+### Step 3: Power on the Robot
+Turn on the ESP32 microcontrollers. They will automatically connect to your WiFi network and then connect to the Python server via TCP.
+
+### Step 4: Open the Web Dashboard
+Navigate to `http://localhost:8080` in your web browser. You can manually drive the robot, view the live camera feed, and chat with the AI!
+
+---
+
+## 🔌 Flashing the ESP32 Firmware
+
+Before powering on the robot, flash the C++ firmware to the ESP32 boards using the Arduino IDE.
+
+1. Open `Robot/sketch_jan13a/sketch_jan13a.ino` (Main Chassis).
+2. Ensure you have the **ESP32 Board Manager** installed.
+3. Update the WiFi configuration at the top of the file:
+   ```cpp
+   const char *ssid     = "YOUR_WIFI_SSID";
+   const char *password = "YOUR_WIFI_PASSWORD";
+   const char *serverIP = "YOUR_LAPTOP_IP"; // Must match CONTROL_NODE_IP
+   ```
+4. Compile and Upload to your primary ESP32.
+5. Repeat the process for the `Robot/arm_controller/arm_controller.ino` sketch.
+
+---
+
+## 🛡️ Security Note
+
+> [!WARNING]
+> ROVA is designed to run on a **trusted, secure local network (LAN)**. The web interface and TCP sockets currently do not implement strict authentication. **Do not port-forward ROVA to the public internet** without implementing a reverse proxy (like Nginx) with SSL and Basic Authentication.
 
 ---
 
@@ -101,4 +188,4 @@ cp .env.example .env
 ---
 
 ## 📜 License
-This project is licensed under the MIT License - see the [LICENSE](Robot/LICENSE) file for details.
+This project is open-source and available under the [MIT License](LICENSE).
