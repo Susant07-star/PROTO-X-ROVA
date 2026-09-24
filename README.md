@@ -17,6 +17,8 @@
 
 **ROVA** (Robot with Voice and Vision Analysis) is a state-of-the-art, open-source, AI-powered robotic platform. Developed by a team of visionary students from Takshashila Academy, ROVA integrates high-torque mechanical engineering with a modern, local-first AI software stack.
 
+This NPR 75,000 project was funded by Takshashila Academy, Kathmandu.
+
 Designed to run completely autonomously without relying on cloud APIs, ROVA combines local Large Language Models (LLMs), real-time computer vision, and edge computing (ESP32) to create a robot that can see, hear, speak, and interact with its environment.
 
 <div align="center">
@@ -86,6 +88,18 @@ To build your own ROVA, you will need:
 
 Follow these instructions to set up the software environment for ROVA.
 
+### Documentation and Configuration
+
+The repository includes detailed guides for the hardware and software layers:
+
+- [Complete wiring guide](Robot/ROVA_Complete_Wiring_Guide.md) - power, ESP32, motors, audio, sensors, and arm wiring.
+- [BTS7960 motor-driver guide](Robot/BTS7960_Wiring_Guide.md) - motor power and GPIO connections.
+- [ESP32 and INMP441 notes](Robot/connection%20with%20esp32%20and%20inmp441%20mic.txt) - microphone and ESP32 connection details.
+- [Robot model notes](Robot/model/README) - the local speech-recognition model files.
+- [Environment template](Robot/.env.example) - local IP addresses and optional model settings.
+
+ROVA runs several local services. The voice server listens on TCP port `4000`, the arm controller on `4001`, the vision node sends events to port `5000`, and the web dashboard is served on port `8080`. Keep the laptop, ESP32 boards, phone camera, and Ollama host on the same trusted LAN.
+
 ### 1. Prerequisites & Cloning
 - Python 3.10+
 - Arduino IDE / PlatformIO
@@ -112,6 +126,10 @@ pip install -r requirements.txt
 ROVA uses a `.env.local` file to manage IP addresses securely without hardcoding them into the repository.
 
 ```bash
+# Run this from the Robot/ directory
+# Windows PowerShell:
+Copy-Item .env.example .env.local
+# Linux/macOS:
 cp .env.example .env.local
 ```
 Open `.env.local` in a text editor and fill in your specific IP addresses:
@@ -121,10 +139,11 @@ Open `.env.local` in a text editor and fill in your specific IP addresses:
 
 ### 4. Install Ollama (The Brain)
 1. Install [Ollama](https://ollama.ai/).
-2. Pull a lightweight model suitable for edge inference (e.g., Qwen or Llama3):
+2. Pull the model used by the current server configuration:
    ```bash
-   ollama run qwen:0.5b
+  ollama run qwen2.5:7b-instruct
    ```
+  For lower-memory systems, use a smaller Qwen2.5 model and set `OLLAMA_MODEL` in `.env.local` to match.
 
 ---
 
@@ -181,11 +200,11 @@ Before powering on the robot, flash the C++ firmware to the ESP32 boards using t
 
 **Developed at Takshashila Academy, Kathmandu, Nepal.**
 
-- **Team Leader**: Sushant Bhandari
+- **Team Leader**: Sushant (Surya) Bhandari
 - **Members**: Neema Sherpa, Uttam Shrestha, Nishant Bhandari, Prithivi Raiymajhi, Subash Shrestha
 - **Principal**: Mrs. Netra Neupane
 
 ---
 
 ## 📜 License
-This project is open-source and available under the [MIT License](LICENSE).
+This project is open-source and available under the [MIT License](Robot/LICENSE).
