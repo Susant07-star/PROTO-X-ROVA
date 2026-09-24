@@ -95,7 +95,7 @@ The repository includes detailed guides for the hardware and software layers:
 - [Complete wiring guide](Robot/ROVA_Complete_Wiring_Guide.md) - power, ESP32, motors, audio, sensors, and arm wiring.
 - [BTS7960 motor-driver guide](Robot/BTS7960_Wiring_Guide.md) - motor power and GPIO connections.
 - [ESP32 and INMP441 notes](Robot/connection%20with%20esp32%20and%20inmp441%20mic.txt) - microphone and ESP32 connection details.
-- [Robot model notes](Robot/model/README) - the local speech-recognition model files.
+- Speech recognition uses Faster-Whisper and downloads the `tiny.en` model on first run; set `LOCAL_WHISPER_MODEL_PATH` in `.env.local` to use a local model instead.
 - [Environment template](Robot/.env.example) - local IP addresses and optional model settings.
 
 ROVA runs several local services. The voice server listens on TCP port `4000`, the arm controller on `4001`, the vision node sends events to port `5000`, and the web dashboard is served on port `8080`. Keep the laptop, ESP32 boards, phone camera, and Ollama host on the same trusted LAN.
