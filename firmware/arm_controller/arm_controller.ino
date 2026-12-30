@@ -1,4 +1,5 @@
 #include <Adafruit_PWMServoDriver.h>
+#include <Arduino.h>
 #include <WiFi.h>
 #include <Wire.h>
 
@@ -200,6 +201,7 @@ void loop() {
       lastReconnect = millis();
       if (client.connect(host, port)) {
         client.setNoDelay(true);
+        client.setTimeout(50);
         client.println("ARMS_V2_READY");
         Serial.println("Connected to ROVA Brain (:4001)");
       }

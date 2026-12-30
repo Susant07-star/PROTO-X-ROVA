@@ -125,21 +125,21 @@ void playTone(int freq, int durationMs) {
       buffer[2 * j] = val;
       buffer[2 * j + 1] = val;
     }
-    i2s_write(I2S_PORT, buffer, samplesToDo * 8, &bytes_written, portMAX_DELAY);
+    i2s_write(I2S_PORT, buffer, samplesToDo * 8, &bytes_written,
+              pdMS_TO_TICKS(100));
   }
   i2s_zero_dma_buffer(I2S_PORT);
 }
 
 void setupI2SSpeaker() {
   // Speaker TX-only (16 kHz mono expanded to 32-bit stereo for MAX98357A).
-  // Mic capture runs on the phone/laptop browser so ESP32 #1 stays cool & fast.
+  // Works safely even if no speaker is wired yet.
   i2s_config_t i2s_config = {
       .mode = i2s_mode_t(I2S_MODE_MASTER | I2S_MODE_TX),
       .sample_rate = 16000,
       .bits_per_sample = I2S_BITS_PER_SAMPLE_32BIT,
       .channel_format = I2S_CHANNEL_FMT_RIGHT_LEFT,
-      .communication_format =
-          i2s_comm_format_t(I2S_COMM_FORMAT_I2S | I2S_COMM_FORMAT_I2S_MSB),
+      .communication_format = I2S_COMM_FORMAT_STAND_I2S,
       .intr_alloc_flags = ESP_INTR_FLAG_LEVEL1,
       .dma_buf_count = 8,
       .dma_buf_len = 256,
@@ -147,7 +147,8 @@ void setupI2SSpeaker() {
       .tx_desc_auto_clear = true,
       .fixed_mclk = 0};
 
-  i2s_pin_config_t pin_config = {.bck_io_num = I2S_BCLK_PIN,
+  i2s_pin_config_t pin_config = {.mck_io_num = I2S_PIN_NO_CHANGE,
+                                 .bck_io_num = I2S_BCLK_PIN,
                                  .ws_io_num = I2S_LRC_PIN,
                                  .data_out_num = I2S_DIN_PIN,
                                  .data_in_num = I2S_PIN_NO_CHANGE};
@@ -272,7 +273,11 @@ void loop() {
       len = 512;
 
     uint8_t buffer[512];
-    size_t bytesRead = client.readBytes(buffer, len);
+    int rawRead = client.read(buffer, len);
+    if (rawRead <= 0) {
+      return;
+    }
+    size_t bytesRead = (size_t)rawRead;
     size_t zeroedBytes = 0;
 
     // Parse inline CMD:<CHAR>[:<MS>]\n control frames
@@ -326,7 +331,7 @@ void loop() {
 
       size_t bytesWritten = 0;
       i2s_write(I2S_PORT, i2sWriteBuffer, samplesRead * 2 * 4, &bytesWritten,
-                portMAX_DELAY);
+                pdMS_TO_TICKS(100));
     }
   }
 
