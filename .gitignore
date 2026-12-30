@@ -17,10 +17,22 @@ ENV/
 htmlcov/
 .coverage
 
-# --- Environment & Secrets (NEVER commit) ---
+# --- Node / Frontend (React + Vite) ---
+node_modules/
+software/frontend/dist/
+software/frontend/.vite/
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# --- Environment, Secrets & Local TLS Certs (NEVER commit) ---
 .env
 .env.local
 .env.*.local
+certs/
+*.pem
+*.key
+*.crt
 firmware/**/secrets.h
 
 # --- Runtime & Generated Artifacts ---
@@ -49,6 +61,8 @@ whisper_model/
 .DS_Store
 Thumbs.db
 Desktop.ini
-.vscode/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
 .idea/
 .kilo/

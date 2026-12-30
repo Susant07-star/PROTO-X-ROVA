@@ -1,116 +1,97 @@
 # 🚀 Setup & Quickstart Guide
 
-PROTO-X-ROVA v2 is designed **Software-First**: get everything running on a laptop in minutes, test voice + vision + simulated robot actions, and then plug in the physical ESP32 hardware whenever you are ready.
+PROTO-X-ROVA v2 is built **Software-First**: run the full Gemini Live voice, vision, autonomous mode, and 2D simulator on a laptop/phone first, then plug in the physical ESP32 robot whenever ready.
 
 ---
 
 ## Prerequisites
 
-- **Python 3.11+** (verify with `python --version`)
-- **Google Gemini API Key** — create one free/pay-as-you-go at [Google AI Studio](https://aistudio.google.com/apikey)
-- **Modern Browser** (Chrome or Edge recommended for Web Audio & Webcam access)
-- **Headphones** (strongly recommended when testing live voice on a laptop to prevent mic echo)
-- **Arduino IDE 2.x** *(only needed later when flashing ESP32 hardware)*
+- **Python 3.11+** (`python --version`)
+- **Node.js 20+ & npm** (`node --version`) — needed to build the React + TypeScript + Tailwind frontend
+- **Google Gemini API Key** — from [Google AI Studio](https://aistudio.google.com/apikey)
+- **Modern Browser** (Chrome or Edge recommended for Web Audio & Webcam)
+- **Headphones** (recommended during laptop testing to prevent speaker-to-mic echo)
+- **Arduino IDE 2.x** *(only required later when flashing ESP32 hardware)*
 
 ---
 
-## Part A: Software-First Setup (No Hardware Required)
+## Part A: Turnkey Software-First Setup (One Command!)
 
-### 1. Clone and Create a Virtual Environment
-
-Run from the repository root (`PROTO-X-ROVA/`):
+When pulling this repository onto a new laptop, run the one-click setup script from the repository root (`PROTO-X-ROVA/`). It checks Python 3.11+ & Node.js 20+, creates `.venv`, installs all backend dependencies, builds the React frontend (when present), copies `.env.example` → `.env`, and verifies the pre-bundled `.agents/skills/` AI workspace skills:
 
 ```powershell
 # Windows PowerShell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install --upgrade pip
-pip install -r software/requirements.txt
+.\scripts\setup.ps1
 ```
 
 ```bash
-# Linux / macOS
-python3 -m venv .venv
-source .venv/bin/activate
-pip install --upgrade pip
-pip install -r software/requirements.txt
+# Linux / macOS / Raspberry Pi
+chmod +x scripts/setup.sh scripts/start.sh
+./scripts/setup.sh
 ```
 
-### 2. Configure `.env`
+### Configure `.env`
 
-Copy the template and add your Gemini API key:
-
-```powershell
-# Windows PowerShell
-Copy-Item .env.example .env
-```
-
-Open `.env` and set at minimum:
+Open `.env` and add your Gemini API key (use `gemini-4-live` for Free tier testing or `gemini-live-1` for Paid tier):
 
 ```env
 GEMINI_API_KEY=your_actual_gemini_api_key
-GEMINI_LIVE_MODEL=gemini-3.8-live
+GEMINI_LIVE_MODEL=gemini-4-live
+GEMINI_VOICE_NAME=Fola
 ROVA_MODE=hybrid
+AUDIO_INPUT=browser
+AUDIO_OUTPUT=both
 CAMERA_SOURCE=browser
-AUDIO_MODE=browser
+VISION_ENABLED_DEFAULT=true
 ```
 
-### 3. Launch the ROVA Server
+### Start the ROVA Server (One Command!)
 
-*(Once the v2 backend coding phase is complete — see [roadmap.md](roadmap.md)):*
+*(Available as soon as Phase 1–3 coding completes — see [roadmap.md](roadmap.md)):*
 
 ```powershell
-uvicorn app.api.main:app --app-dir software/backend --host 0.0.0.0 --port 8080 --reload
+# Standard HTTP (works immediately on laptop localhost + phone D-pad/arms/text on LAN)
+.\scripts\start.ps1
+
+# Local HTTPS (auto-generates certs/ so Phone Mic & Webcam work on local WiFi!)
+.\scripts\start.ps1 -Https
 ```
 
-### 4. Open the Control Dashboard
+*(Prefer manual setup? Create `.venv`, run `pip install -r software/requirements.txt`, run `npm install && npm run build` inside `software/frontend/`, and start with `uvicorn app.api.main:app --app-dir software/backend --host 0.0.0.0 --port 8080`.)*
 
-Open **`http://localhost:8080`** in Chrome or Edge:
-1. Click **Start Live Session** and allow Microphone & Camera permissions.
-2. Put on headphones (or lower speaker volume) so ROVA doesn't hear itself.
-3. Try speaking naturally:
-   - *"Hi ROVA, introduce yourself!"*
-   - *"What am I holding in front of the camera?"*
-   - *"Wave your hand and move forward for 2 seconds!"*
-4. Watch the **2D Robot Simulator** respond live to every Gemini tool call and manual D-pad/slider command.
+### Pre-Bundled AI Coding Skills (Ready on `git pull`)
+All project skills are committed in `.agents/skills/` (tracked in `skills-lock.json`) and automatically discovered by Antigravity, Codex, Cursor, and Claude Code:
+- `gemini-live-api-dev` & `gemini-api-dev` (Official Google Gemini SDK skills)
+- `fastapi` (Official FastAPI skill)
+- `vercel-react-best-practices` & `frontend-design` & `tailwind-design-system`
+- `rova-robotics-dev` (Custom ROVA dual-ESP32 Arduino v3.x & hardware safety skill)
+
+- **Laptop Control Studio:** Open `http://localhost:8080` in Chrome/Edge (mic & webcam work immediately on `localhost`).
+- **Phone Controller on Local WiFi:** Open `http://<LAPTOP_IP>:8080` for D-pad, arm sliders, gestures, E-STOP, live video viewing, and text chat.
+- **Phone Mic & Webcam (or Remote Help from Afar):** Follow [Networking & Remote Access](networking-and-remote-access.md) to enable local HTTPS (`certs/`) or a one-command Cloudflare/Tailscale HTTPS tunnel!
+
+### 5. Quick Software-Only Verification
+1. Click **Start Live Session** and allow Mic & Camera permissions.
+2. Toggle **Live Vision OFF** to test fast **Voice-Only Mode** (*"Hi ROVA, introduce yourself!"* / *"रोभा, नमस्ते!"*).
+3. Toggle **Live Vision ON** and hold an object up to the camera (*"What am I holding?"*).
+4. Command *"Wave hello and move forward for 2 seconds"* and watch the **2D Robot Simulator** animate the chassis and 8-DOF arms live!
 
 ---
 
 ## Part B: Connecting Physical Hardware (Plug-and-Play)
 
-Once your software demo works smoothly on the laptop, connecting the physical robot takes 4 steps:
+Once your software demo is rock-solid on the laptop:
 
-### 1. Put Laptop and Robot on the Same Local Network
-- **Recommended for Demo Days:** Turn on **Windows Mobile Hotspot** on the demo laptop! School/college WiFi often blocks device-to-device TCP traffic (AP Isolation), whereas a laptop hotspot guarantees a fast, private LAN (typically `192.168.137.1`).
-- Find your laptop's IPv4 address:
-  ```powershell
-  ipconfig
-  ```
-  Look for `IPv4 Address` under your WiFi or Local Area Connection* (Mobile Hotspot) adapter.
-
-### 2. Verify Wiring & Flash the ESP32 Boards
-- Follow [Hardware Wiring Guide](hardware/wiring-guide.md) to verify all connections and buck converter voltage (**5.0V exact**).
-- Follow [Firmware Flashing Guide](hardware/firmware-flashing.md) to put your hotspot SSID, password, and laptop IP into:
-  - `firmware/chassis_audio/chassis_audio.ino` (Port `4000`)
-  - `firmware/arm_controller/arm_controller.ino` (Port `4001`)
-
-### 3. Allow Ports Through Windows Firewall
-Ensure Python is allowed on Private Networks for TCP ports:
-- **`8080`** (Web Dashboard — if controlling from a phone/tablet)
-- **`4000`** (ESP32 #1 Chassis & Audio)
-- **`4001`** (ESP32 #2 Arm Controller)
-
-### 4. Power On the Robot
-1. Start the ROVA backend on the laptop (`ROVA_MODE=hybrid`).
-2. Switch on the 12V robot battery.
-3. **ESP32 #1** plays a short `440 Hz` startup beep once connected to Port `4000`.
-4. **ESP32 #2** sends `ARMS_V2_READY` on Port `4001` (servos start safely idle until commanded).
-5. The dashboard badges turn **ONLINE (HARDWARE)** — ROVA now controls the real motors and arms automatically!
-
-### Optional: External Camera Source (Phone or ESP32-CAM)
-To mount a camera directly on ROVA's head/chest:
-- **Android Phone (Recommended — sharpest image):** Install the *IP Webcam* app, tap **Start Server**, and set `CAMERA_SOURCE=http://<PHONE_IP>:8080/video` in `.env`.
-- **ESP32-CAM:** Flash `firmware/camera_webserver/camera_webserver.ino` and set `CAMERA_SOURCE=http://<ESP32_CAM_IP>:81/stream` in `.env`.
+1. **Create a dedicated 2.4 GHz LAN:** Enable **Windows Mobile Hotspot (2.4 GHz)** on the demo laptop and find its IPv4 via `ipconfig` (usually `192.168.137.1`).
+2. **Verify Wiring & Flash ESP32s:**
+   - Check every connection and buck voltage (`5.0V` exact!) using [Hardware Wiring Guide](hardware/wiring-guide.md).
+   - Flash `chassis_audio.ino` (`:4000`) and `arm_controller.ino` (`:4001`) using [Firmware Flashing Guide](hardware/firmware-flashing.md).
+3. **Allow Firewall Ports:** Allow Python through Windows Defender Firewall on Private Networks for TCP ports `8080`, `4000`, and `4001`.
+4. **Power On the Robot:**
+   - Keep `ROVA_MODE=hybrid` running on the laptop.
+   - Flip the 12V main battery switch ON.
+   - **ESP32 #1** plays a `440 Hz` startup tone on connecting to `:4000`; **ESP32 #2** connects on `:4001`.
+   - Switch **Audio Output** in the dashboard to **`Robot`** or **`Both`** to hear Gemini speak directly through ROVA's onboard MAX98357A speaker!
 
 ---
 
@@ -118,7 +99,8 @@ To mount a camera directly on ROVA's head/chest:
 
 | Issue | Likely Cause | Fix |
 |-------|--------------|-----|
-| Browser blocks Mic/Webcam on phone | Browsers require HTTPS for `getUserMedia` on non-`localhost` origins | Run browser mic/cam on the laptop (`http://localhost:8080`), or use phone only for D-pad/arm/text controls + IP Webcam app |
-| ESP32 won't connect to laptop | Wrong IP, 5 GHz WiFi (ESP32 only supports **2.4 GHz**), or Windows Firewall blocking port 4000/4001 | Use 2.4 GHz hotspot, verify `ipconfig` IPv4, allow Python in Windows Defender Firewall |
-| Gemini interrupts itself constantly | Speaker output feeding back into microphone | Use headphones during laptop demo, or enable push-to-talk / reduce speaker volume |
-| API error `401` / `403` | Invalid or missing `GEMINI_API_KEY` | Re-check `.env` (no quotes/extra spaces) and restart server |
+| Phone browser blocks Mic/Camera on `http://192.168.x.x:8080` | Browsers require HTTPS for `getUserMedia` on non-`localhost` IPs | Enable local HTTPS (`generate_cert.py`) or use a Cloudflare/Tailscale tunnel (see [Networking Guide](networking-and-remote-access.md)) |
+| ESP32 won't connect to laptop | 5 GHz WiFi (ESP32 is **2.4 GHz only**), wrong IP, or Windows Firewall | Switch hotspot to 2.4 GHz, re-check `ipconfig`, allow Python on TCP `4000` & `4001` |
+| React UI shows 404 on `:8080` | Frontend hasn't been built yet | Run `cd software/frontend && npm run build` |
+| Gemini interrupts itself constantly | Speaker audio feeding back into microphone | Use headphones on laptop, use Push-to-Talk, or route output to `Robot` while speaking into `Phone` |
+| API error `401` / `403` | Invalid or missing `GEMINI_API_KEY` | Verify `.env` has the exact Google AI Studio key and restart server |
