@@ -65,6 +65,10 @@ class FakeLiveSession:
             if item is None:
                 return
             yield item
+            # Mirror real google-genai AsyncSession.receive(): stop generator on turn_complete
+            sc = getattr(item, "server_content", None)
+            if sc is not None and getattr(sc, "turn_complete", False):
+                return
 
 
 class FakeLiveConnector:
@@ -234,6 +238,8 @@ async def test_live_manager_multipart_interruption_tools_vision_and_resumption(t
         assert fn_resp.id == "call-1"
         assert fn_resp.name == "set_arm_joint"
         assert fn_resp.response == {"ok": True, "joint": "LG", "angle": 45}
+        assert str(fn_resp.scheduling).endswith("WHEN_IDLE")
+        assert manager.is_connected is True
         assert any(
             e.get("type") == "tool_call" and e.get("name") == "set_arm_joint" and e.get("result") == "ok"
             for e in browser_events

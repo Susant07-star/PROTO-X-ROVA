@@ -19,6 +19,7 @@ const MAX_FEED_ITEMS = 40;
 
 export interface LiveSessionController {
   wsReady: boolean;
+  connecting: boolean;
   sessionConnected: boolean;
   modelName: string;
   micActive: boolean;
@@ -54,6 +55,7 @@ export function useLiveSession(
   onUnauthorized?: () => void,
 ): LiveSessionController {
   const [wsReady, setWsReady] = useState(false);
+  const [connecting, setConnecting] = useState(false);
   const [sessionConnected, setSessionConnected] = useState(false);
   const [modelName, setModelName] = useState('');
   const [micActive, setMicActive] = useState(false);
@@ -142,6 +144,7 @@ export function useLiveSession(
         try {
           const msg = JSON.parse(event.data) as LiveServerEvent;
           if (msg.type === 'session_status') {
+            setConnecting(false);
             setSessionConnected(msg.connected);
             setModelName(msg.model);
           } else if (msg.type === 'transcript') {
@@ -167,6 +170,7 @@ export function useLiveSession(
           } else if (msg.type === 'interrupted') {
             audioRef.current?.flushPlayback();
           } else if (msg.type === 'error') {
+            setConnecting(false);
             setLastError(msg.message);
             pushFeed({ kind: 'error', text: msg.message });
           }
@@ -178,6 +182,7 @@ export function useLiveSession(
       ws.onclose = (event) => {
         if (!active) return;
         setWsReady(false);
+        setConnecting(false);
         setSessionConnected(false);
         if (event.code === 4401 || event.code === 1008) {
           onUnauthorized?.();
@@ -279,7 +284,9 @@ export function useLiveSession(
 
   const startLive = useCallback(
     async (opts?: { visionEnabled?: boolean; autonomousMode?: boolean; goal?: string }) => {
+      if (connecting) return;
       setLastError(null);
+      setConnecting(true);
       try {
         await audioRef.current?.unlockPlayback();
       } catch {
@@ -289,25 +296,34 @@ export function useLiveSession(
       const visionEnabled = opts?.visionEnabled ?? stateRef.current.vision_enabled;
       const autonomousMode = opts?.autonomousMode ?? stateRef.current.autonomous_mode;
 
-      sendJson({
+      const sent = sendJson({
         type: 'session_start',
         vision_enabled: visionEnabled,
         autonomous_mode: autonomousMode,
         goal: opts?.goal ?? stateRef.current.autonomous_goal,
       });
+      if (!sent) {
+        setConnecting(false);
+        setLastError('Live socket offline');
+        return;
+      }
 
-      if (stateRef.current.audio_input === 'browser' && !micActive) {
-        try {
-          await startMicInternal();
-        } catch (err) {
-          setLastError(err instanceof Error ? err.message : 'Mic unavailable');
+      if (stateRef.current.audio_input === 'browser') {
+        audioRef.current?.setMicMuted(pttModeRef.current);
+        if (!micActive) {
+          try {
+            await startMicInternal();
+          } catch (err) {
+            setLastError(err instanceof Error ? err.message : 'Mic unavailable');
+          }
         }
       }
     },
-    [micActive, sendJson, startMicInternal],
+    [connecting, micActive, sendJson, startMicInternal],
   );
 
   const stopLive = useCallback(async () => {
+    setConnecting(false);
     sendJson({ type: 'session_stop' });
     stopMicInternal();
     audioRef.current?.flushPlayback();
@@ -459,6 +475,7 @@ export function useLiveSession(
 
   return {
     wsReady,
+    connecting,
     sessionConnected,
     modelName,
     micActive,

@@ -34,7 +34,9 @@ Always validate your BTS7960 wiring in isolation first:
 
 ---
 
-## 3. Step 2 — Flash ESP32 #1 (Chassis & Audio)
+## 3. Step 2 — Flash ESP32 #1 (Chassis & Speaker)
+
+*(Remember: turn OFF the 12V battery switch before plugging USB into the ESP32. If ESP32 #1 fails to flash while wired, temporarily unplug the `GPIO 12` jumper during upload. No robot microphone wiring is needed — voice input uses your phone/laptop mic.)*
 
 1. Open [`firmware/chassis_audio/chassis_audio.ino`](../../firmware/chassis_audio/chassis_audio.ino).
 2. Update your network credentials at the top of the sketch:

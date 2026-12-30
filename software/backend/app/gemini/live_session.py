@@ -454,12 +454,27 @@ class GeminiLiveManager:
                             }
                         )
 
-                        async for response in session.receive():
-                            if not self._running:
-                                break
-                            should_reconnect = await self.process_server_message(session, response)
-                            if should_reconnect:
-                                reconnect_requested = True
+                        while self._running and not reconnect_requested:
+                            received_any = False
+                            async for response in session.receive():
+                                received_any = True
+                                attempts = 0
+                                if not self._running:
+                                    break
+                                should_reconnect = await self.process_server_message(
+                                    session, response
+                                )
+                                if should_reconnect:
+                                    reconnect_requested = True
+                                    break
+                            if not received_any:
+                                # Underlying WebSocket closed cleanly (e.g. idle timeout).
+                                # Keep Hands-Free session alive by reconnecting until manually stopped.
+                                if self._running and self._resumption_handle:
+                                    attempts += 1
+                                    if attempts <= _MAX_RECONNECT_ATTEMPTS:
+                                        reconnect_requested = True
+                                        await asyncio.sleep(0.5)
                                 break
                 except asyncio.CancelledError:
                     raise
@@ -596,6 +611,7 @@ class GeminiLiveManager:
                     id=call_id,
                     name=name,
                     response=result,
+                    scheduling=types.FunctionResponseScheduling.WHEN_IDLE,
                 )
             )
 

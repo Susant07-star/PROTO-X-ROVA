@@ -31,6 +31,7 @@ from app.hardware.simulator import SimulatedRobot
 logger = logging.getLogger(__name__)
 
 EStopHook = Callable[[], Awaitable[None] | None]
+MotionHook = Callable[[float], None]
 
 
 class HybridHardwareRouter:
@@ -57,6 +58,7 @@ class HybridHardwareRouter:
 
         self._gesture_task: asyncio.Task[None] | None = None
         self._estop_hooks: list[EStopHook] = []
+        self._motion_hooks: list[MotionHook] = []
 
         self._chassis.set_blocked_callback(self._handle_obstacle_blocked)
 
@@ -79,6 +81,17 @@ class HybridHardwareRouter:
     def register_estop_hook(self, hook: EStopHook) -> None:
         """Register an auxiliary callback (e.g. Phase 2 audio flush) invoked on E-STOP."""
         self._estop_hooks.append(hook)
+
+    def register_motion_hook(self, hook: MotionHook) -> None:
+        """Register a callback notified whenever chassis or arm motion starts."""
+        self._motion_hooks.append(hook)
+
+    def _notify_motion(self, duration_s: float = 0.0) -> None:
+        for hook in tuple(self._motion_hooks):
+            try:
+                hook(duration_s)
+            except Exception:
+                logger.exception("Motion hook raised an error")
 
     async def start(self) -> None:
         """Start simulator and (in hybrid/hardware modes) both ESP32 TCP bridges."""
@@ -122,6 +135,10 @@ class HybridHardwareRouter:
             clamped_ms = 0
         elif normalized in ("B", "L", "R") and self._state.snapshot.obstacle_blocked:
             self._state.update(obstacle_blocked=False)
+
+        if normalized not in ("S", "X"):
+            self._chassis.flush_audio()
+            self._notify_motion(clamped_ms / 1000.0 if clamped_ms > 0 else 0.0)
 
         if self._mode == "hardware":
             if not self._chassis.is_connected:
@@ -169,6 +186,7 @@ class HybridHardwareRouter:
         code, clamped = clamp_joint_angle(joint, angle)
         if cancel_gesture:
             await self._cancel_gesture()
+            self._notify_motion(1.2)
 
         if self._mode == "hardware":
             if not self._arms.is_connected:
@@ -189,6 +207,8 @@ class HybridHardwareRouter:
             raise HardwareNotConnectedError("ESP32 Arm controller (:4001) is not connected")
 
         await self._cancel_gesture()
+        total_gesture_s = sum(step.hold_ms for step in steps) / 1000.0 + 0.5
+        self._notify_motion(total_gesture_s)
 
         async def _runner() -> None:
             for step in steps:

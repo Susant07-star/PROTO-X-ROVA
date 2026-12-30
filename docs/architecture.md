@@ -58,9 +58,9 @@ flowchart TB
     end
 
     subgraph Hardware["Physical Robot (2.4 GHz Local WiFi / Hotspot)"]
-        ESP1["ESP32 #1: 4WD BTS7960\n+ INMP441 Mic + MAX98357A Speaker"]
+        ESP1["ESP32 #1: 4WD BTS7960\n+ MAX98357A Speaker (Optional)"]
         ESP2["ESP32 #2: PCA9685 8-DOF Arms"]
-        ExtCam["Phone IP Cam / ESP32-CAM (Optional)"]
+        ExtCam["Phone Cam / ESP32-CAM (Optional)"]
     end
 
     SPA <--> REST
@@ -87,25 +87,25 @@ flowchart TB
 
 ---
 
-## 3. Dual Audio Routing Architecture (Phone/Laptop + Robot Speaker)
+## 3. Audio Routing Architecture (Phone/Laptop Mic + Dual Speaker with Motion Ducking)
 
-ROVA v2 decouples **where audio comes from** (`audio_input`) and **where ROVA speaks** (`audio_output`), both switchable live from the React dashboard without restarting the server:
+ROVA v2 captures voice strictly from the **Phone or Laptop microphone** (no fragile INMP441 robot mic required) and lets you switch **where ROVA speaks** (`Phone` / `Robot` / `Both`) live from the web dashboard without restarting the server:
 
 ```mermaid
 flowchart LR
-    BMic["Browser Mic\n(Laptop / Phone)\n16 kHz Int16 PCM"] -->|AUDIO_INPUT=browser| LiveIn["Gemini Live\nInput Stream\n(16 kHz PCM)"]
-    EMic["ESP32 INMP441 Mic\n(TCP :4000)\n16 kHz Int16 PCM"] -->|AUDIO_INPUT=esp32| LiveIn
+    BMic["Phone / Laptop Mic\n(Web Audio)\n16 kHz Int16 PCM"] --> LiveIn["Gemini Live\nInput Stream\n(16 kHz PCM)"]
 
     LiveIn <--> GL["Gemini Live\n(gemini-live-1 / gemini-4-live)"]
     GL --> LiveOut["Gemini Live\nOutput Stream\n(24 kHz Int16 PCM)"]
 
-    LiveOut -->|AUDIO_OUTPUT = browser or both| BSpk["Browser Speaker\n(Laptop / Phone)\n24 kHz Direct Playback"]
-    LiveOut -->|AUDIO_OUTPUT = esp32 or both| Resamp["NumPy Resampler\n24 kHz → 16 kHz\n+ 1024B Chunks"] --> ESpk["ESP32 MAX98357A\nRobot Speaker\n(TCP :4000)"]
+    LiveOut -->|Phone or Both, OR during motion| BSpk["Phone / Laptop Speaker\n24 kHz Direct Playback"]
+    LiveOut -->|Robot or Both, while stationary| Resamp["NumPy Resampler\n24 kHz → 16 kHz\n+ 1024B Chunks"] --> ESpk["ESP32 MAX98357A\nRobot Speaker\n(TCP :4000)"]
 ```
 
-- **Why `AUDIO_OUTPUT = both` is a huge demo advantage:**
-  - The robot speaks out loud on stage through its onboard MAX98357A speaker **while** the operator holding the phone/laptop can also hear Gemini's exact reply clearly in real time.
-  - If hardware isn't connected yet (`simulation` mode), audio automatically plays through the browser speaker with zero errors.
+- **Automatic Motion Speaker Ducking (Protects ESP32 #1):**
+  - Whenever the robot is **driving motors (`drive != S`) or executing an arm move/gesture**, the backend automatically pauses PCM audio to **ESP32 #1** and routes Gemini's spoken confirmation strictly to the **Phone/Laptop speaker**. This eliminates simultaneous motor-PWM + WiFi-TCP + I2S-DMA load on ESP32 #1 while ensuring you always hear ROVA reply clearly!
+- **Why `AUDIO_OUTPUT = both` is great when stationary:**
+  - When standing still and chatting, the robot speaks out loud on stage through its onboard MAX98357A speaker **while** the operator holding the phone/laptop hears the exact reply clearly too.
 - **Instant Barge-In Interruption:**
   - Whenever Gemini sends `server_content.interrupted == True`, the backend immediately broadcasts `{"type": "interrupted"}` to flush the browser Web Audio queue **and** increments the ESP32 stream token to abort pending TCP speaker chunks immediately.
 

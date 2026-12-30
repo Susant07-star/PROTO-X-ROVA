@@ -87,6 +87,7 @@ def create_services(
     # Cross-service Phase 2 hooks
     chassis.set_mic_audio_callback(audio.route_esp32_mic)
     hardware.register_estop_hook(live.handle_estop)
+    hardware.register_motion_hook(audio.suppress_esp32_speaker)
     reminders.set_due_callback(live.handle_due_reminder)
 
     return AppServices(

@@ -6,6 +6,7 @@ import asyncio
 from collections.abc import Awaitable, Callable
 import inspect
 import logging
+import time
 from typing import Any
 
 import numpy as np
@@ -85,6 +86,7 @@ class DualAudioRouter:
         self._browser_event_sinks: set[EventCallback] = set()
         self._stream_gen: int = 0
         self._turn_has_audio: bool = False
+        self._esp32_duck_until: float = 0.0
 
     @property
     def stream_generation(self) -> int:
@@ -139,6 +141,20 @@ class DualAudioRouter:
         self._state.update(audio_input=next_in, audio_output=next_out)
         return next_in, next_out
 
+    def suppress_esp32_speaker(self, duration_s: float = 0.0) -> None:
+        """Pause ESP32 #1 speaker output during robot motion to avoid ESP32 CPU/power load."""
+        self._chassis.flush_audio()
+        if duration_s > 0:
+            deadline = time.monotonic() + duration_s
+            if deadline > self._esp32_duck_until:
+                self._esp32_duck_until = deadline
+
+    def is_esp32_speaker_ducked(self) -> bool:
+        """True while chassis motors are driving or a recent robot motion window is active."""
+        if self._state.snapshot.drive.command != "S":
+            return True
+        return time.monotonic() < self._esp32_duck_until
+
     def reset_turn(self) -> None:
         """Reset leading-zero-chunk filtering at the boundary of a new model turn."""
         self._turn_has_audio = False
@@ -176,12 +192,15 @@ class DualAudioRouter:
         gen = self._stream_gen
         esp32_token = self._chassis.audio_stream_token
         output_mode = self._state.snapshot.audio_output
+        duck_esp32 = self.is_esp32_speaker_ducked()
 
         tasks: list[Awaitable[None]] = []
-        if output_mode in ("browser", "both") and self._browser_audio_sinks:
+        # During active robot motion, always route speech to the browser/phone speaker
+        # and keep ESP32 #1 speaker silent to prevent motor + WiFi + I2S overload.
+        if (output_mode in ("browser", "both") or duck_esp32) and self._browser_audio_sinks:
             tasks.append(self._send_to_browsers(pcm_24k, gen))
 
-        if output_mode in ("esp32", "both"):
+        if output_mode in ("esp32", "both") and not duck_esp32:
             pcm_16k = resample_24k_to_16k(pcm_24k, is_leading=False)
             if pcm_16k and self._stream_gen == gen:
                 tasks.append(self._send_to_esp32(pcm_16k, gen, esp32_token))

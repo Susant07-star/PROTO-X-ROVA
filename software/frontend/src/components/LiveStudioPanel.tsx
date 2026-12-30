@@ -19,7 +19,7 @@ import {
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { LiveSessionController } from '../hooks/useLiveSession';
 import { buildMediaUrl } from '../lib/api';
-import type { AudioInputMode, AudioOutputMode, RobotStateSnapshot } from '../lib/types';
+import type { AudioOutputMode, RobotStateSnapshot } from '../lib/types';
 import { hasCameraSupport } from '../lib/webcam';
 
 interface LiveStudioPanelProps {
@@ -79,15 +79,17 @@ export function LiveStudioPanel({ state, live }: LiveStudioPanelProps) {
           <button
             type="button"
             onClick={handleSessionToggle}
-            disabled={!live.wsReady}
-            className={`relative flex h-12 flex-1 items-center justify-center gap-2 rounded-xl border text-sm font-semibold transition active:scale-[0.98] disabled:opacity-50 ${
+            disabled={!live.wsReady || live.connecting}
+            className={`relative flex h-12 flex-1 items-center justify-center gap-2 rounded-xl border text-sm font-semibold transition active:scale-[0.98] disabled:opacity-60 ${
               live.sessionConnected
                 ? 'border-cyan-400/60 bg-cyan-500/15 text-cyan-200 shadow-[0_0_20px_rgba(34,211,238,0.16)]'
                 : 'border-cyan-400/40 bg-cyan-500 text-slate-950 hover:bg-cyan-400'
             }`}
           >
             <Power className="h-4 w-4 shrink-0" />
-            <span>{live.sessionConnected ? 'End Live' : 'Start Live'}</span>
+            <span>
+              {live.connecting ? 'Connecting…' : live.sessionConnected ? 'End Live' : 'Start Live'}
+            </span>
             {live.sessionConnected && (
               <span className="ml-1 flex items-end gap-0.5">
                 {[0.3, 0.65, 1].map((mult, idx) => (
@@ -217,31 +219,9 @@ export function LiveStudioPanel({ state, live }: LiveStudioPanelProps) {
           </button>
         )}
 
-        {/* Compact Audio Routing & Mic Mode Panel */}
+        {/* Compact Speaker Routing & Mic Mode Panel */}
         {showRouting && (
           <div className="mt-2.5 space-y-2 rounded-xl border border-[#2A3746] bg-[#131A21] p-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="flex items-center gap-1.5 text-xs text-slate-400">
-                <Mic className="h-3.5 w-3.5" /> Mic
-              </span>
-              <div className="grid grid-cols-2 gap-1 rounded-lg bg-[#1F2A35] p-0.5">
-                {(['browser', 'esp32'] as AudioInputMode[]).map((mode) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    onClick={() => void live.setAudioRouting(mode, undefined)}
-                    className={`rounded-md px-3 py-1 text-xs font-medium transition ${
-                      state.audio_input === mode
-                        ? 'bg-cyan-500 text-slate-950'
-                        : 'text-slate-300 hover:text-white'
-                    }`}
-                  >
-                    {mode === 'browser' ? 'Phone' : 'Robot'}
-                  </button>
-                ))}
-              </div>
-            </div>
-
             <div className="flex items-center justify-between gap-2">
               <span className="flex items-center gap-1.5 text-xs text-slate-400">
                 <Volume2 className="h-3.5 w-3.5" /> Speaker
@@ -251,7 +231,7 @@ export function LiveStudioPanel({ state, live }: LiveStudioPanelProps) {
                   <button
                     key={mode}
                     type="button"
-                    onClick={() => void live.setAudioRouting(undefined, mode)}
+                    onClick={() => void live.setAudioRouting('browser', mode)}
                     className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
                       state.audio_output === mode
                         ? 'bg-cyan-500 text-slate-950'
@@ -265,7 +245,9 @@ export function LiveStudioPanel({ state, live }: LiveStudioPanelProps) {
             </div>
 
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs text-slate-400">Mic Mode</span>
+              <span className="flex items-center gap-1.5 text-xs text-slate-400">
+                <Mic className="h-3.5 w-3.5" /> Mic Mode
+              </span>
               <div className="grid grid-cols-2 gap-1 rounded-lg bg-[#1F2A35] p-0.5">
                 <button
                   type="button"
@@ -287,6 +269,10 @@ export function LiveStudioPanel({ state, live }: LiveStudioPanelProps) {
                 </button>
               </div>
             </div>
+
+            <p className="text-[11px] text-slate-500">
+              During robot motion, voice plays on Phone speaker to protect ESP32.
+            </p>
           </div>
         )}
 

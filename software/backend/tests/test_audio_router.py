@@ -135,3 +135,54 @@ async def test_dual_audio_router_mic_routing_and_interruption_flush() -> None:
         router.set_routing(audio_input="usb")
     with pytest.raises(ValueError):
         router.set_routing(audio_output="hdmi")
+
+
+@pytest.mark.asyncio
+async def test_esp32_speaker_ducked_to_phone_during_robot_motion() -> None:
+    """During active drive or arm motion, ESP32 #1 speaker stays silent and phone plays audio."""
+    settings = Settings(rova_mode="hybrid", audio_input="browser", audio_output="esp32")
+    state = RobotStateStore(settings)
+    chassis = ESP32ChassisBridge(state, host="127.0.0.1", port=0)
+    await chassis.start()
+
+    reader, writer = await asyncio.open_connection("127.0.0.1", chassis.bound_port)
+    await asyncio.sleep(0.05)
+
+    router = DualAudioRouter(state, chassis)
+    browser_audio: list[bytes] = []
+    router.register_browser_client(browser_audio.append, lambda _e: None)
+
+    sample_24k = _make_sine_pcm(500.0, 24_000, 300)  # 600 bytes -> 400 bytes at 16 kHz
+
+    try:
+        # Chassis is moving forward: even though audio_output="esp32", ESP32 receives NOTHING
+        # and browser/phone speaker receives the 24 kHz PCM instead.
+        state.set_drive("F", 0.0)
+        assert router.is_esp32_speaker_ducked() is True
+        assert await router.route_gemini_output(sample_24k) is True
+        assert browser_audio == [sample_24k]
+        with pytest.raises(asyncio.TimeoutError):
+            await asyncio.wait_for(reader.read(16), timeout=0.08)
+
+        # Arm/gesture motion window also ducks ESP32 speaker to browser/phone
+        browser_audio.clear()
+        state.set_drive("S", 0.0)
+        router.suppress_esp32_speaker(0.2)
+        assert router.is_esp32_speaker_ducked() is True
+        assert await router.route_gemini_output(sample_24k) is True
+        assert browser_audio == [sample_24k]
+        with pytest.raises(asyncio.TimeoutError):
+            await asyncio.wait_for(reader.read(16), timeout=0.08)
+
+        # Once motion window finishes and chassis is stopped, ESP32 resumes normal playback
+        await asyncio.sleep(0.25)
+        browser_audio.clear()
+        assert router.is_esp32_speaker_ducked() is False
+        assert await router.route_gemini_output(sample_24k) is True
+        assert browser_audio == []
+        esp_bytes = await asyncio.wait_for(reader.readexactly(400), timeout=1.0)
+        assert len(esp_bytes) == 400
+    finally:
+        writer.close()
+        await writer.wait_closed()
+        await chassis.stop()

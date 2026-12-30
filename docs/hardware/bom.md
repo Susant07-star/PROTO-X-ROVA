@@ -8,7 +8,7 @@ Consolidated hardware & mechanical components list for **PROTO-X-ROVA**, compile
 
 | Component | Qty | Role in ROVA |
 |-----------|-----|--------------|
-| **ESP32 DevKit V1** | 2 | ESP32 #1: Chassis + I2S Audio (`:4000`); ESP32 #2: 8-DOF Arm Controller (`:4001`) |
+| **ESP32 DevKit V1** | 2 | ESP32 #1: Chassis + Speaker (`:4000`); ESP32 #2: 8-DOF Arm Controller (`:4001`) |
 | **ESP32-CAM + MB Programmer Board + IPEX Antenna** | 1 *(Optional)* | Onboard WiFi camera module (alternative to smartphone IP Webcam or laptop webcam) |
 | **Laptop / PC** | 1 | Hosts the Python v2 FastAPI + Gemini Live server and Web Dashboard |
 
@@ -40,10 +40,9 @@ Consolidated hardware & mechanical components list for **PROTO-X-ROVA**, compile
 
 | Component | Qty | Specifications / Notes |
 |-----------|-----|------------------------|
-| **INMP441 MEMS Microphone** | 1 | Digital I2S omnidirectional mic (**3.3V ONLY**) |
-| **MAX98357A I2S Amplifier** | 1 | Class-D digital audio DAC + 3W amp (`SD` pulled HIGH to 5V) |
-| **3W 4Ω Speaker** | 1 | Connected directly to MAX98357A output terminals |
-| **Smartphone (IP Webcam) or Laptop Webcam** | 1 | Primary vision feed streamed to Gemini Live |
+| **Smartphone or Laptop** | 1 | Primary **microphone**, **camera**, and **backup speaker** (via ROVA v2 Web Dashboard — zero audio/camera mic wiring!) |
+| **MAX98357A I2S Amplifier** | 1 *(Optional)* | Onboard Class-D digital audio DAC + 3W amp (`SD` pulled HIGH to 5V) on ESP32 #1 |
+| **3W 4Ω Speaker** | 1 *(Optional)* | Connected directly to MAX98357A output terminals |
 
 ---
 
