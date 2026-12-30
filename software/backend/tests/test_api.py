@@ -180,3 +180,11 @@ def test_optional_rova_api_token_guard(auth_client: TestClient) -> None:
     with auth_client.websocket_connect("/ws/telemetry?token=super-secret-rova-token") as ws:
         snap = ws.receive_json()
         assert snap["drive"]["command"] == "S"
+
+
+def test_serves_built_spa_index(client: TestClient) -> None:
+    resp = client.get("/")
+    assert resp.status_code == 200
+    assert "text/html" in resp.headers["content-type"]
+    assert "<div id=\"root\"></div>" in resp.text
+    assert "ROVA v2" in resp.text

@@ -16,7 +16,7 @@ To keep **PROTO-X-ROVA v2** clean, reliable, and free of AI code bloat, developm
 |-------|-------|-------------|--------|
 | **Phase 1** | Core Backend, Safety HAL, Simulator & Control API | Runnable FastAPI control backend + simulated 4WD/8-DOF robot + ESP32 TCP bridges (`:4000`, `:4001`) + VisionHub + Pytest suite | ✅ Done |
 | **Phase 2** | Gemini Live Brain, Dual Audio Router, Vision & Autonomous Engine | Working online Gemini Live (`gemini-4-live` / `gemini-live-1`, `v1beta`), Dual Speaker Routing (`Phone/Robot/Both`), Voice-Only ↔ Live Vision toggle, Autonomous Mode, and `NON_BLOCKING` tools | ✅ Done |
-| **Phase 3** | React + TypeScript + Tailwind Dashboard & 2D Simulator | Single-origin demo-ready Web Dashboard served by FastAPI (`:8080`) for Laptop & Phone (Voice/Vision studio, 2D Simulator, Touch D-pad, 8-DOF Sliders, Gestures, E-STOP) | ⬜ Pending |
+| **Phase 3** | React + TypeScript + Tailwind Dashboard & 2D Simulator | Single-origin demo-ready Web Dashboard served by FastAPI (`:8080`) for Laptop & Phone (Voice/Vision studio, 2D Simulator, Touch D-pad, 8-DOF Sliders, Gestures, E-STOP) | ✅ Done |
 | **Phase 4** | ESP32 Firmware Polish, Local HTTPS & Hardware Bring-Up | Clean `secrets.h` firmware config, chassis motor watchdog + IR obstacle stop, ESP32-CAM JPEG fix, HTTPS cert verification, and physical robot bring-up | ⬜ Pending |
 
 ---
@@ -77,7 +77,7 @@ To keep **PROTO-X-ROVA v2** clean, reliable, and free of AI code bloat, developm
   - Dual Audio Router fans out audio correctly for `browser`, `esp32`, and `both` modes, and aborts cleanly on interruption.
   - Every Gemini tool executes through `HybridHardwareRouter` with autonomous duration clamping (`<= AUTONOMOUS_MAX_STEP_MS`).
   - Mocked `GeminiLiveManager` handles multi-part events, `interrupted=True`, Voice-Only vs. Live Vision frame gating, and `/ws/live` binary + JSON framing.
-- [ ] *(If `GEMINI_API_KEY` is present in `.env`)* Live connection handshake smoke test against `v1beta`.
+- [x] *(If `GEMINI_API_KEY` is present in `.env`)* Live connection handshake smoke test against `v1beta`.
 
 ---
 
@@ -105,10 +105,10 @@ To keep **PROTO-X-ROVA v2** clean, reliable, and free of AI code bloat, developm
 - `software/frontend/src/App.tsx` — Responsive layout (Phone bottom tabs + Desktop studio view)
 
 ### Mandatory Phase 3 Test Gate
-- [ ] `npm run typecheck` passes with **0 TypeScript errors**.
-- [ ] `npm run build` produces a clean `software/frontend/dist/` bundle with zero warnings/errors.
-- [ ] `pytest software/backend/tests -v` remains **100% green** (including FastAPI serving `dist/index.html` on `GET /`).
-- [ ] Live browser verification on `:8080`: confirm 0 console errors, E-STOP resets state immediately, D-pad/keyboard and 8-DOF sliders animate `RobotVisualizer2D` via `/ws/telemetry`, and audio routing / vision / autonomous toggles update backend state cleanly.
+- [x] `npm run typecheck` passes with **0 TypeScript errors**.
+- [x] `npm run build` produces a clean `software/frontend/dist/` bundle with zero warnings/errors.
+- [x] `pytest software/backend/tests -v` remains **100% green** (including FastAPI serving `dist/index.html` on `GET /`).
+- [x] Live browser verification on `:8080`: confirm 0 console errors, E-STOP resets state immediately, D-pad/keyboard and 8-DOF sliders animate `RobotVisualizer2D` via `/ws/telemetry`, and audio routing / vision / autonomous toggles update backend state cleanly.
 
 ---
 

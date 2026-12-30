@@ -1,0 +1,62 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background-color: #0f1419;
+    color: #f1f5f9;
+  }
+}
+
+/* Custom sleek range slider for touch-friendly 8-DOF arm control */
+input[type="range"].rova-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 10px;
+  border-radius: 9999px;
+  background: #1f2a35;
+  outline: none;
+  touch-action: pan-y;
+}
+
+input[type="range"].rova-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  background: #22d3ee;
+  border: 2px solid #0f1419;
+  box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.25);
+  cursor: pointer;
+}
+
+input[type="range"].rova-slider.rova-slider-warn::-webkit-slider-thumb {
+  background: #f59e0b;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.25);
+}
+
+input[type="range"].rova-slider::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  background: #22d3ee;
+  border: 2px solid #0f1419;
+  cursor: pointer;
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
