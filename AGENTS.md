@@ -156,7 +156,16 @@ npm run typecheck # TypeScript strict check
 
 ---
 
-## 6. Documentation & Git Hygiene
+## 6. Phased Development & Anti-Bloat Discipline
+
+Implementation follows the **4 Medium Tested Phases** defined in [`docs/roadmap.md`](docs/roadmap.md):
+1. **Build one phase at a time:** Only create/modify files scoped to the active phase. Never dump speculative future-phase boilerplate or giant monolithic files.
+2. **Keep modules lean:** Prefer small, typed, single-responsibility modules (~50–250 lines each) with zero dead code.
+3. **Mandatory test gate per phase:** After completing a phase, you MUST run its full test gate (`pytest`, `npm run typecheck` / `npm run build`, and runtime smoke checks), fix every failure, and check off the phase in `docs/roadmap.md` **before** moving to the next phase.
+
+---
+
+## 7. Documentation & Git Hygiene
 
 - Whenever you add/modify an endpoint, Gemini tool, `.env` variable, or ESP32 pin/protocol, update the matching doc in `docs/` (`api-and-protocols.md`, `architecture.md`, `wiring-guide.md`, or `.env.example`) in the same change.
 - **Never commit:** `.env`, `.env.local`, `certs/`, `*.pem`, `*.key`, `firmware/**/secrets.h`, `node_modules/`, `software/frontend/dist/`, `reminders.json`, or large model weights.

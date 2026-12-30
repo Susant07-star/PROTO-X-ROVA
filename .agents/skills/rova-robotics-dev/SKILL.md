@@ -68,9 +68,13 @@ Use this skill alongside `AGENTS.md`, `gemini-live-api-dev`, `fastapi`, `vercel-
 
 ---
 
-## 4. Verification Before Finishing Any Change
+## 4. Phased Delivery & Anti-Bloat Verification
 
-1. Backend tests: `pytest software/backend/tests -v`
-2. Frontend check & build: `cd software/frontend && npm run typecheck && npm run build`
-3. Verify FastAPI serves the built SPA cleanly on `:8080` and that E-STOP immediately resets drive & autonomous state.
-4. Keep `docs/` (`api-and-protocols.md`, `architecture.md`, `wiring-guide.md`) and `.env.example` synchronized with code changes.
+Follow the **4 Medium Tested Phases** in `docs/roadmap.md` strictly:
+- Build **one phase at a time** — do not overbloat or pre-scaffold future phases prematurely.
+- Keep every module concise, typed, and single-responsibility.
+- **Run the phase's full test gate before advancing:**
+  1. Backend tests: `pytest software/backend/tests -v`
+  2. Frontend check & build (Phase 3+): `cd software/frontend && npm run typecheck && npm run build`
+  3. Live runtime smoke check on `:8080` (health/status, SPA load, E-STOP verification)
+  4. Update `docs/roadmap.md` progress checkboxes and keep `docs/` / `.env.example` synchronized with code changes.
