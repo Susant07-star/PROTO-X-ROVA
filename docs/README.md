@@ -17,9 +17,10 @@ Welcome to the documentation for **PROTO-X-ROVA (v2 — Online Gemini Edition)**
 5. **[Implementation Roadmap](roadmap.md)** — Exact phased coding milestones for the v2 build.
 
 ### 2. Hardware Bring-Up Track (When Connecting the Physical Robot)
-1. **[Bill of Materials (BOM)](hardware/bom.md)** — Consolidated electronics, power, drive, arm, and 3D-printed CAD parts list.
-2. **[Hardware Wiring Guide](hardware/wiring-guide.md)** — Verified pinouts for **ESP32 #1** (BTS7960 + I2S audio) and **ESP32 #2** (PCA9685 8-DOF arms, Right Elbow on Ch 9), power distribution, and audio troubleshooting.
-3. **[Firmware Flashing & Calibration](hardware/firmware-flashing.md)** — Arduino IDE 2.x setup, ESP32 Core v3.x flashing steps, motor test, and safe servo calibration.
+1. **[Field Bring-Up, Servo Mounting, 2-Phone & Cloudflare Guide](brother-bringup-and-testing-guide.md)** — **All-in-one brother-ready checklist:** pre-mount servo homing (`home`), motor test, 2-phone camera/mic setup, and Cloudflare Tunnel remote access.
+2. **[Bill of Materials (BOM)](hardware/bom.md)** — Consolidated electronics, power, drive, arm, and 3D-printed CAD parts list.
+3. **[Hardware Wiring Guide](hardware/wiring-guide.md)** — Verified pinouts for **ESP32 #1** (BTS7960 + I2S speaker) and **ESP32 #2** (PCA9685 8-DOF arms, Right Elbow on Ch 9), power distribution, and audio troubleshooting.
+4. **[Firmware Flashing & Calibration](hardware/firmware-flashing.md)** — Arduino IDE 2.x setup, ESP32 Core v3.x flashing steps, motor test, and safe servo calibration.
 
 ### 3. Demo Day Track
 - **[Demo Day Playbook](demo-guide.md)** — Pre-demo checklist, 5-minute live presentation script (English & Nepali, Voice-Only vs. Live Vision vs. Autonomous Mode), and emergency fallback steps.

@@ -134,6 +134,7 @@ PROTO-X-ROVA/
 | Document | Purpose |
 |----------|---------|
 | **[AGENTS.md](AGENTS.md)** | **Start here for developers & coding agents:** locked stack, rules, and safety invariants |
+| **[Hardware Bring-Up, Servo, 2-Phone & Cloudflare Guide](docs/brother-bringup-and-testing-guide.md)** | **Start here for hardware testing:** pre-mount servo homing, 2-phone camera/mic setup, and Cloudflare remote access |
 | [Documentation Hub](docs/README.md) | Reading order for software developers, hardware builders, and demo operators |
 | [System Architecture](docs/architecture.md) | Gemini Live voice/vision pipeline, dual-speaker routing, autonomous mode, and HAL |
 | [Networking & Remote Access](docs/networking-and-remote-access.md) | Single-origin serving, Phone HTTPS setup, and remote monitoring/control from afar |
