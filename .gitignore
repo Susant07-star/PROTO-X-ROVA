@@ -1,29 +1,54 @@
-# Python
+# --- Python ---
 __pycache__/
 *.py[cod]
 *$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
 .venv/
-env/
 venv/
+env/
 ENV/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+
+# --- Environment & Secrets (NEVER commit) ---
 .env
 .env.local
+.env.*.local
+firmware/**/secrets.h
 
-# Large Files (Weights)
+# --- Runtime & Generated Artifacts ---
+reminders.json
+software/config/reminders.json
+temp_tts_*.wav
+*.log
+logs/
+
+# --- Large ML Binaries & Archives ---
 *.weights
-*.h5
+*.pt
 *.onnx
+*.h5
+*_openvino_model/
+whisper_model/
+*.zip
 
-# Documentation Artifacts (Optional, but keep PDFs if they are the only docs)
-# *.pdf 
+# --- Arduino / PlatformIO ---
+*.elf
+*.bin
+*.hex
+.pio/
 
-# OS files
+# --- Editors & OS ---
 .DS_Store
 Thumbs.db
-
-# Project specific
-reminders.json
-*.zip
-.git/
-!/.git/ # Don't ignore the root .git if we create it, but ignore nested ones
-Robot/.git/
+Desktop.ini
+.vscode/
+.idea/
+.kilo/
