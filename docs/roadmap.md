@@ -14,8 +14,8 @@ To keep **PROTO-X-ROVA v2** clean, reliable, and free of AI code bloat, developm
 
 | Phase | Focus | Deliverable | Status |
 |-------|-------|-------------|--------|
-| **Phase 1** | Core Backend, Safety HAL, Simulator & Control API | Runnable FastAPI control backend + simulated 4WD/8-DOF robot + ESP32 TCP bridges (`:4000`, `:4001`) + VisionHub + Pytest suite | ⬜ Pending |
-| **Phase 2** | Gemini Live Brain, Dual Audio Router, Vision & Autonomous Engine | Working online Gemini Live (`gemini-4-live` / `gemini-live-1`, `v1beta`), Dual Speaker Routing (`Phone/Robot/Both`), Voice-Only ↔ Live Vision toggle, Autonomous Mode, and `NON_BLOCKING` tools | ⬜ Pending |
+| **Phase 1** | Core Backend, Safety HAL, Simulator & Control API | Runnable FastAPI control backend + simulated 4WD/8-DOF robot + ESP32 TCP bridges (`:4000`, `:4001`) + VisionHub + Pytest suite | ✅ Done |
+| **Phase 2** | Gemini Live Brain, Dual Audio Router, Vision & Autonomous Engine | Working online Gemini Live (`gemini-4-live` / `gemini-live-1`, `v1beta`), Dual Speaker Routing (`Phone/Robot/Both`), Voice-Only ↔ Live Vision toggle, Autonomous Mode, and `NON_BLOCKING` tools | ✅ Done |
 | **Phase 3** | React + TypeScript + Tailwind Dashboard & 2D Simulator | Single-origin demo-ready Web Dashboard served by FastAPI (`:8080`) for Laptop & Phone (Voice/Vision studio, 2D Simulator, Touch D-pad, 8-DOF Sliders, Gestures, E-STOP) | ⬜ Pending |
 | **Phase 4** | ESP32 Firmware Polish, Local HTTPS & Hardware Bring-Up | Clean `secrets.h` firmware config, chassis motor watchdog + IR obstacle stop, ESP32-CAM JPEG fix, HTTPS cert verification, and physical robot bring-up | ⬜ Pending |
 
@@ -47,13 +47,13 @@ To keep **PROTO-X-ROVA v2** clean, reliable, and free of AI code bloat, developm
   - `test_safety.py`, `test_hardware_router.py`, `test_api.py`
 
 ### Mandatory Phase 1 Test Gate
-- [ ] `pytest software/backend/tests -v` passes **100%**, proving:
+- [x] `pytest software/backend/tests -v` passes **100%**, proving:
   - Drive & servo safety clamps reject invalid commands and cap `LG`/`RG` at `45°` (and map `RE` to Ch `9`).
   - `SimulatedRobot` executes timed drives and joint moves cleanly.
   - Loopback mock TCP ESP32 clients on `:4000` and `:4001` receive `CMD:F:1000\n` / `LS:90\n` and report `TEMP:` / `BLOCKED:`.
   - E-STOP drains pending motor queue, resets autonomous flag, and immediately sends `CMD:S\n`.
   - REST endpoints, optional `ROVA_API_TOKEN` auth guard, and `/ws/telemetry` work end-to-end.
-- [ ] Runtime smoke probe: Uvicorn boots cleanly and `GET /api/health` + `GET /api/status` return `200 OK`.
+- [x] Runtime smoke probe: Uvicorn boots cleanly and `GET /api/health` + `GET /api/status` return `200 OK`.
 
 ---
 
@@ -72,7 +72,7 @@ To keep **PROTO-X-ROVA v2** clean, reliable, and free of AI code bloat, developm
   - `test_audio_router.py`, `test_gemini_tools.py`, `test_ws_live.py`
 
 ### Mandatory Phase 2 Test Gate
-- [ ] `pytest software/backend/tests -v` passes **100%** (including all Phase 1 tests), proving:
+- [x] `pytest software/backend/tests -v` passes **100%** (including all Phase 1 tests), proving:
   - `24 kHz → 16 kHz` resampler strips empty/leading `<= 4`-byte zero chunks and outputs valid 16-bit LE PCM.
   - Dual Audio Router fans out audio correctly for `browser`, `esp32`, and `both` modes, and aborts cleanly on interruption.
   - Every Gemini tool executes through `HybridHardwareRouter` with autonomous duration clamping (`<= AUTONOMOUS_MAX_STEP_MS`).
