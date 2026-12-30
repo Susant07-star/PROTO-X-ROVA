@@ -32,11 +32,12 @@ chmod +x scripts/setup.sh scripts/start.sh
 
 ### Configure `.env`
 
-Open `.env` and add your Gemini API key (use `gemini-4-live` for Free tier testing or `gemini-live-1` for Paid tier):
+Open `.env` and add your Gemini API key(s). You can list **multiple comma-separated keys** for automatic rate-limit failover and configure **`GEMINI_FALLBACK_MODELS`** (conversation context is preserved across both key rotation and model fallback!):
 
 ```env
-GEMINI_API_KEY=your_actual_gemini_api_key
+GEMINI_API_KEY=your_key_1,your_key_2
 GEMINI_LIVE_MODEL=gemini-4-live
+GEMINI_FALLBACK_MODELS=gemini-live-1,gemini-4-live
 GEMINI_VOICE_NAME=Fola
 ROVA_MODE=hybrid
 AUDIO_INPUT=browser

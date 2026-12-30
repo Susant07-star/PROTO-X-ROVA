@@ -412,7 +412,7 @@ async def live_websocket(websocket: WebSocket) -> None:
             {
                 "type": "session_status",
                 "connected": services.live.is_connected,
-                "model": services.settings.gemini_live_model,
+                "model": services.live.active_model,
             }
         )
         while True:

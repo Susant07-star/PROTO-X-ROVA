@@ -27,8 +27,11 @@ class Settings(BaseSettings):
     )
 
     # 1. Google Gemini API (used in Phase 2; strictly server-side)
+    # Supports comma-separated keys for automatic rate-limit / quota failover!
     gemini_api_key: str = ""
+    gemini_api_keys: str = ""
     gemini_live_model: str = "gemini-4-live"
+    gemini_fallback_models: str = "gemini-live-1,gemini-4-live"
     gemini_voice_name: str = "Fola"
 
     # 2. Runtime Mode
@@ -61,6 +64,37 @@ class Settings(BaseSettings):
     # 6. Robot Identity & Data
     robot_profile_path: str = "software/config/robot_profile.txt"
     reminders_file: str = "software/config/reminders.json"
+
+    @property
+    def resolved_api_keys(self) -> list[str]:
+        """Return deduplicated, non-placeholder Gemini API keys in priority order."""
+        raw_parts: list[str] = []
+        for field in (self.gemini_api_key, self.gemini_api_keys):
+            if field:
+                raw_parts.extend(field.split(","))
+        keys: list[str] = []
+        seen: set[str] = set()
+        for part in raw_parts:
+            cleaned = part.strip()
+            if not cleaned or cleaned.lower().startswith("your_gemini_api_key"):
+                continue
+            if cleaned not in seen:
+                seen.add(cleaned)
+                keys.append(cleaned)
+        return keys
+
+    @property
+    def resolved_live_models(self) -> list[str]:
+        """Return ordered deduplicated Gemini Live models: [primary, *fallbacks]."""
+        raw_parts = [self.gemini_live_model, *self.gemini_fallback_models.split(",")]
+        models: list[str] = []
+        seen: set[str] = set()
+        for part in raw_parts:
+            cleaned = part.strip()
+            if cleaned and cleaned not in seen:
+                seen.add(cleaned)
+                models.append(cleaned)
+        return models or ["gemini-4-live"]
 
     @property
     def auth_required(self) -> bool:

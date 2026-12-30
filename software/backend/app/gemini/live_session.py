@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Awaitable, Callable
+from collections import deque
+from collections.abc import Callable
 from contextlib import suppress
 import inspect
 import logging
@@ -23,18 +24,38 @@ from app.vision.hub import VisionHub
 
 logger = logging.getLogger(__name__)
 
-ClientFactory = Callable[[Settings], Any]
-_MAX_RECONNECT_ATTEMPTS = 3
+ClientFactory = Callable[..., Any]
+_MAX_SINGLE_CANDIDATE_RETRIES = 3
 
 
-def _default_client_factory(settings: Settings) -> genai.Client:
+def _default_client_factory(settings: Settings, api_key: str | None = None) -> genai.Client:
     """Create a google-genai Client strictly pinned to v1beta for Gemini Live API."""
-    api_key = settings.gemini_api_key.strip()
-    if not api_key or api_key == "your_gemini_api_key_here":
+    resolved_key = (api_key or "").strip()
+    if not resolved_key:
+        keys = settings.resolved_api_keys
+        resolved_key = keys[0] if keys else ""
+    if not resolved_key:
         raise RuntimeError(
-            "GEMINI_API_KEY is not configured in .env. Add a valid key before starting a Live session."
+            "GEMINI_API_KEY is not configured in .env. Add one or more comma-separated keys before starting a Live session."
         )
-    return genai.Client(api_key=api_key, http_options={"api_version": "v1beta"})
+    return genai.Client(api_key=resolved_key, http_options={"api_version": "v1beta"})
+
+
+def _invoke_client_factory(factory: ClientFactory, settings: Settings, api_key: str) -> Any:
+    """Call client_factory(settings, api_key) if supported, else legacy client_factory(settings)."""
+    try:
+        params = list(inspect.signature(factory).parameters.values())
+        positional = [
+            p
+            for p in params
+            if p.kind in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)
+        ]
+        has_varargs = any(p.kind == inspect.Parameter.VAR_POSITIONAL for p in params)
+        if has_varargs or len(positional) >= 2:
+            return factory(settings, api_key)
+    except (TypeError, ValueError):
+        pass
+    return factory(settings)
 
 
 async def _emit_maybe_async(callback: EventCallback, event: dict[str, Any]) -> None:
@@ -56,6 +77,7 @@ class GeminiLiveManager:
         *,
         client_factory: ClientFactory | None = None,
         autonomous_interval_s: float = 4.0,
+        failover_delay_s: float = 0.35,
     ) -> None:
         self._settings = settings
         self._state = state
@@ -63,7 +85,9 @@ class GeminiLiveManager:
         self._tools = tools
         self._vision = vision
         self._client_factory = client_factory or _default_client_factory
+        self._uses_default_factory = client_factory is None
         self._autonomous_interval_s = max(0.05, autonomous_interval_s)
+        self._failover_delay_s = max(0.01, failover_delay_s)
 
         self._profile_text = load_robot_profile(settings.resolve_path(settings.robot_profile_path))
         self._event_sinks: set[EventCallback] = set()
@@ -77,6 +101,10 @@ class GeminiLiveManager:
         self._running = False
         self._model_idle = True
         self._resumption_handle: str | None = None
+        self._active_model: str = settings.resolved_live_models[0]
+        self._active_key_index: int = 0
+        self._conversation_history: deque[tuple[str, str]] = deque(maxlen=30)
+        self._pending_model_tx: list[str] = []
         self._last_video_sent_ts: float = 0.0
         self._send_lock = asyncio.Lock()
 
@@ -94,6 +122,34 @@ class GeminiLiveManager:
     @property
     def resumption_handle(self) -> str | None:
         return self._resumption_handle
+
+    @property
+    def active_model(self) -> str:
+        return self._active_model
+
+    @property
+    def active_key_index(self) -> int:
+        return self._active_key_index
+
+    @property
+    def conversation_history(self) -> tuple[tuple[str, str], ...]:
+        return tuple(self._conversation_history)
+
+    def _record_history(self, role: str, text: str) -> None:
+        clean = " ".join(text.split()).strip()
+        if not clean:
+            return
+        if self._conversation_history and self._conversation_history[-1] == (role, clean):
+            return
+        self._conversation_history.append((role, clean))
+
+    def _flush_pending_model_history(self) -> None:
+        if not self._pending_model_tx:
+            return
+        combined = " ".join(part.strip() for part in self._pending_model_tx if part.strip()).strip()
+        self._pending_model_tx.clear()
+        if combined:
+            self._record_history("model", combined)
 
     def register_ws_client(
         self,
@@ -122,15 +178,22 @@ class GeminiLiveManager:
             return_exceptions=True,
         )
 
-    def build_live_config(self, *, resumption_handle: str | None = None) -> types.LiveConnectConfig:
+    def build_live_config(
+        self,
+        *,
+        resumption_handle: str | None = None,
+        include_history: bool = False,
+    ) -> types.LiveConnectConfig:
         """Build a spec-compliant BidiGenerateContent LiveConnectConfig for v1beta."""
         snap = self._state.snapshot
+        history = tuple(self._conversation_history) if (include_history and not resumption_handle) else ()
         system_text = build_system_instruction(
             self._profile_text,
             autonomous_mode=snap.autonomous_mode,
             autonomous_goal=snap.autonomous_goal,
             vision_enabled=snap.vision_enabled,
             autonomous_max_step_ms=self._settings.autonomous_max_step_ms,
+            conversation_history=history,
         )
         proactivity = (
             types.ProactivityConfig(proactive_video=True)
@@ -182,8 +245,17 @@ class GeminiLiveManager:
         if not next_auto:
             next_goal = ""
 
-        # Validate client creation synchronously before mutating state so missing API key fails cleanly
-        client = self._client_factory(self._settings)
+        keys = self._settings.resolved_api_keys
+        if not keys:
+            if self._uses_default_factory:
+                raise RuntimeError(
+                    "GEMINI_API_KEY is not configured in .env. Add one or more comma-separated keys before starting a Live session."
+                )
+            keys = [""]
+        models = self._settings.resolved_live_models
+
+        # Validate initial client creation synchronously before mutating state
+        initial_client = _invoke_client_factory(self._client_factory, self._settings, keys[0])
 
         self._state.update(
             vision_enabled=next_vision,
@@ -192,13 +264,15 @@ class GeminiLiveManager:
         )
 
         if self._running:
-            await self.stop_session()
+            await self.stop_session(clear_history=False)
 
         self._running = True
         self._model_idle = True
+        self._active_model = models[0]
+        self._active_key_index = 0
         self._connected_event.clear()
         self._session_task = asyncio.create_task(
-            self._run_session_loop(client),
+            self._run_session_loop(models=models, keys=keys, initial_client=initial_client),
             name="gemini-live-session",
         )
         if self._vision.source.lower() != "browser":
@@ -209,7 +283,7 @@ class GeminiLiveManager:
         if next_auto:
             self._start_autonomous_task()
 
-    async def stop_session(self) -> None:
+    async def stop_session(self, *, clear_history: bool = True) -> None:
         """Stop the Gemini Live session, autonomous loop, and vision pump cleanly."""
         self._running = False
         self._stop_autonomous_task()
@@ -224,13 +298,16 @@ class GeminiLiveManager:
 
         self._session = None
         self._resumption_handle = None
+        self._pending_model_tx.clear()
+        if clear_history:
+            self._conversation_history.clear()
         self._connected_event.clear()
         self._state.update(gemini_connected=False)
         await self.broadcast_event(
             {
                 "type": "session_status",
                 "connected": False,
-                "model": self._settings.gemini_live_model,
+                "model": self._active_model,
             }
         )
 
@@ -276,6 +353,8 @@ class GeminiLiveManager:
             if self._session is not session:
                 return False
             self._model_idle = False
+            if not clean.startswith("[AUTONOMOUS"):
+                self._record_history("user", clean)
             await session.send_realtime_input(text=clean)
         return True
 
@@ -435,20 +514,64 @@ class GeminiLiveManager:
         except asyncio.CancelledError:
             pass
 
-    async def _run_session_loop(self, client: Any) -> None:
-        """Maintain the Gemini Live connection with Session Resumption on GoAway."""
-        attempts = 0
+    async def _run_session_loop(
+        self,
+        *,
+        models: list[str],
+        keys: list[str],
+        initial_client: Any,
+    ) -> None:
+        """Maintain Gemini Live with GoAway resumption, multi-key rotation, and model fallback.
+
+        Failover order:
+          1. Try every API key on the primary model (key #1 -> key #2 -> ...).
+          2. Only if ALL API keys fail on that model, switch to the next fallback model
+             and try every API key on it.
+          3. Carry over recent conversation context in system_instruction across every
+             API key or model switch so the robot remembers the ongoing conversation.
+        """
+        candidates: list[tuple[str, int, str]] = [
+            (model_name, key_idx, api_key)
+            for model_name in models
+            for key_idx, api_key in enumerate(keys)
+        ]
+        total_candidates = len(candidates)
+        max_consecutive_failures = (
+            _MAX_SINGLE_CANDIDATE_RETRIES if total_candidates == 1 else total_candidates
+        )
+        candidate_idx = 0
+        consecutive_failures = 0
+        same_candidate_idle_retries = 0
+        clients_by_key: dict[int, Any] = {0: initial_client}
+        carry_over_context = bool(self._conversation_history)
+
         try:
             while self._running:
-                config = self.build_live_config(resumption_handle=self._resumption_handle)
+                model_name, key_idx, api_key = candidates[candidate_idx]
+                self._active_model = model_name
+                self._active_key_index = key_idx
+
                 reconnect_requested = False
+                received_any = False
+
                 try:
+                    if key_idx not in clients_by_key:
+                        clients_by_key[key_idx] = _invoke_client_factory(
+                            self._client_factory, self._settings, api_key
+                        )
+                    client = clients_by_key[key_idx]
+
+                    config = self.build_live_config(
+                        resumption_handle=self._resumption_handle,
+                        include_history=carry_over_context,
+                    )
+
                     async with client.aio.live.connect(
-                        model=self._settings.gemini_live_model,
+                        model=model_name,
                         config=config,
                     ) as session:
                         self._session = session
-                        attempts = 0
+                        same_candidate_idle_retries = 0
                         self._audio.reset_turn()
                         self._state.update(gemini_connected=True)
                         self._connected_event.set()
@@ -456,15 +579,16 @@ class GeminiLiveManager:
                             {
                                 "type": "session_status",
                                 "connected": True,
-                                "model": self._settings.gemini_live_model,
+                                "model": model_name,
                             }
                         )
 
                         while self._running and not reconnect_requested:
-                            received_any = False
+                            turn_received = False
                             async for response in session.receive():
+                                turn_received = True
                                 received_any = True
-                                attempts = 0
+                                consecutive_failures = 0
                                 if not self._running:
                                     break
                                 should_reconnect = await self.process_server_message(
@@ -473,31 +597,78 @@ class GeminiLiveManager:
                                 if should_reconnect:
                                     reconnect_requested = True
                                     break
-                            if not received_any:
-                                # Underlying WebSocket closed cleanly (e.g. idle timeout).
-                                # Keep Hands-Free session alive by reconnecting until manually stopped.
+                            if not turn_received:
+                                # Clean WS close (e.g. inactivity timeout) on same key/model.
                                 if self._running and self._resumption_handle:
-                                    attempts += 1
-                                    if attempts <= _MAX_RECONNECT_ATTEMPTS:
+                                    same_candidate_idle_retries += 1
+                                    if same_candidate_idle_retries <= _MAX_SINGLE_CANDIDATE_RETRIES:
                                         reconnect_requested = True
-                                        await asyncio.sleep(0.5)
+                                        await asyncio.sleep(self._failover_delay_s)
                                 break
                 except asyncio.CancelledError:
                     raise
                 except Exception as exc:
-                    attempts += 1
-                    logger.warning("Gemini Live session error (attempt %s): %s", attempts, exc)
-                    await self.broadcast_event({"type": "error", "message": str(exc)})
-                    if not self._running or attempts > _MAX_RECONNECT_ATTEMPTS:
-                        break
-                    await asyncio.sleep(min(2.0 * attempts, 5.0))
-                    continue
+                    self._flush_pending_model_history()
+                    consecutive_failures += 1
+                    has_more_attempts = self._running and (
+                        consecutive_failures < max_consecutive_failures
+                    )
+                    if has_more_attempts and total_candidates > 1:
+                        next_idx = (candidate_idx + 1) % total_candidates
+                        next_model, next_key_idx, _ = candidates[next_idx]
+                        logger.warning(
+                            "Gemini Live error on %s (key #%d/%d): %s -> failover to %s (key #%d/%d) with %d context turns",
+                            model_name,
+                            key_idx + 1,
+                            len(keys),
+                            exc,
+                            next_model,
+                            next_key_idx + 1,
+                            len(keys),
+                            len(self._conversation_history),
+                        )
+                        candidate_idx = next_idx
+                        # Resumption handles are scoped to one project/key/model; use context carry-over instead.
+                        self._resumption_handle = None
+                        carry_over_context = True
+                        await asyncio.sleep(self._failover_delay_s)
+                        continue
+
+                    if has_more_attempts:
+                        logger.warning(
+                            "Gemini Live error on %s (attempt %d/%d): %s",
+                            model_name,
+                            consecutive_failures,
+                            max_consecutive_failures,
+                            exc,
+                        )
+                        await self.broadcast_event({"type": "error", "message": str(exc)})
+                        await asyncio.sleep(min(2.0 * consecutive_failures, 5.0))
+                        continue
+
+                    logger.error(
+                        "All Gemini Live keys/models exhausted (last: %s, key #%d/%d): %s",
+                        model_name,
+                        key_idx + 1,
+                        len(keys),
+                        exc,
+                    )
+                    await self.broadcast_event(
+                        {
+                            "type": "error",
+                            "message": f"All Gemini API keys/models failed ({model_name}): {exc}",
+                        }
+                    )
+                    break
                 finally:
                     self._session = None
                     self._connected_event.clear()
 
                 if not self._running or not reconnect_requested:
                     break
+                # On clean GoAway/resumption reconnect, preserve native resumption handle
+                if received_any and self._resumption_handle:
+                    carry_over_context = False
         finally:
             self._running = False
             self._session = None
@@ -506,7 +677,7 @@ class GeminiLiveManager:
                 {
                     "type": "session_status",
                     "connected": False,
-                    "model": self._settings.gemini_live_model,
+                    "model": self._active_model,
                 }
             )
 
@@ -550,6 +721,7 @@ class GeminiLiveManager:
 
             input_tx = getattr(sc, "input_transcription", None)
             if input_tx is not None and getattr(input_tx, "text", None):
+                self._record_history("user", str(input_tx.text))
                 await self.broadcast_event(
                     {
                         "type": "transcript",
@@ -568,6 +740,7 @@ class GeminiLiveManager:
 
             output_tx = getattr(sc, "output_transcription", None)
             if output_tx is not None and getattr(output_tx, "text", None):
+                self._pending_model_tx.append(str(output_tx.text))
                 await self.broadcast_event(
                     {
                         "type": "transcript",
@@ -580,6 +753,7 @@ class GeminiLiveManager:
             if is_in_progress:
                 self._model_idle = False
             if turn_complete or is_idle_status:
+                self._flush_pending_model_history()
                 self._model_idle = True
                 self._audio.reset_turn()
 
@@ -604,12 +778,15 @@ class GeminiLiveManager:
             call_id = getattr(fc, "id", None)
             args = dict(getattr(fc, "args", None) or {})
             result = await self._tools.execute(name, args)
+            arg_str = ", ".join(f"{k}={v!r}" for k, v in args.items())
+            status_str = "ok" if result.get("ok") else str(result.get("error", "error"))
+            self._record_history("tool", f"{name}({arg_str}) -> {status_str}")
             await self.broadcast_event(
                 {
                     "type": "tool_call",
                     "name": name,
                     "args": args,
-                    "result": "ok" if result.get("ok") else str(result.get("error", "error")),
+                    "result": status_str,
                 }
             )
             responses.append(

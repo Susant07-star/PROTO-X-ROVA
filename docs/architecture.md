@@ -121,6 +121,13 @@ flowchart LR
 | **2. Interactive Live Vision** (`vision_enabled: true`) | Continuous `16 kHz` PCM | **ON** (`~1 FPS` JPEG `<= 640px`, toggleable live + 1-tap Snapshot) | Enabled (`NON_BLOCKING`) | Interactive demos (*"What am I holding?"*, *"Read this text"*, *"Wave at the person in red"*) |
 | **3. Autonomous Mode** (`autonomous_mode: true`) | Continuous `16 kHz` PCM | **ON** (Continuous `~1 FPS` JPEG) | Enabled + Proactive multi-step loop | True autonomous behavior (*"Patrol slowly, greet people you see, wave hello"*) |
 
+### Automatic Multi-Key Rotation, Model Fallback & Context Carry-Over
+To survive rate limits (`429` / quota) during live demos without losing the conversation:
+- **`GEMINI_API_KEY`** accepts a comma-separated list of keys (`key1,key2,key3`).
+- **`GEMINI_FALLBACK_MODELS`** accepts a comma-separated list of fallback Live models (`gemini-live-1,gemini-4-live`).
+- **Failover Order:** ROVA tries all API keys on `GEMINI_LIVE_MODEL` first (`key #1 → key #2 → ...`). Only if every key fails on that model does it rotate to the next model in `GEMINI_FALLBACK_MODELS` and try each key there.
+- **Seamless Context Carry-Over:** `GeminiLiveManager` maintains a rolling in-memory buffer of recent user turns, ROVA spoken replies, and executed robot tool calls. Whenever failover switches API keys or models (where native `session_resumption` handles cannot cross projects/models), ROVA injects the carried-over conversation context into the new session's `system_instruction` automatically.
+
 ### Autonomous Mode Safety Guardrails
 Because cloud vision has ~300–800 ms latency and runs at ~1 FPS:
 1. **Per-Step Drive Cap:** Every AI drive command is clamped to `AUTONOMOUS_MAX_STEP_MS` (default `2,500 ms`, max `5,000 ms`) so ROVA moves in short, observable steps rather than running away blindly.

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
 
@@ -44,6 +45,38 @@ def _format_joint_summary() -> str:
     return "\n".join(lines)
 
 
+def _format_conversation_history(
+    history: Sequence[tuple[str, str]],
+    *,
+    max_entries: int = 24,
+    max_chars: int = 4000,
+) -> str:
+    """Format carried-over conversation context for seamless key/model failover."""
+    if not history:
+        return ""
+    role_labels = {"user": "User", "model": "ROVA", "tool": "Tool"}
+    selected: list[str] = []
+    total_chars = 0
+    for role, text in reversed(list(history)[-max_entries:]):
+        clean = " ".join(text.split()).strip()
+        if not clean:
+            continue
+        line = f"- {role_labels.get(role, role)}: {clean}"
+        if selected and total_chars + len(line) > max_chars:
+            break
+        selected.append(line)
+        total_chars += len(line) + 1
+    if not selected:
+        return ""
+    selected.reverse()
+    return (
+        "\n\n## Recent Conversation Context (Carried Over Seamlessly)\n"
+        "Continue this ongoing conversation naturally without repeating previous replies "
+        "or mentioning any API key/model switch:\n"
+        + "\n".join(selected)
+    )
+
+
 def build_system_instruction(
     profile_text: str,
     *,
@@ -51,6 +84,7 @@ def build_system_instruction(
     autonomous_goal: str = "",
     vision_enabled: bool = True,
     autonomous_max_step_ms: int = DEFAULT_AUTONOMOUS_MAX_MS,
+    conversation_history: Sequence[tuple[str, str]] = (),
     now: datetime | None = None,
 ) -> str:
     """Build the full Gemini Live system instruction with persona, tools, and safety rules."""
@@ -82,6 +116,8 @@ def build_system_instruction(
             "- Always prioritize human safety and stop immediately if asked."
         )
 
+    history_block = _format_conversation_history(conversation_history)
+
     return (
         "You are ROVA, an energetic, helpful, safety-first wheeled humanoid robot assistant.\n"
         f"Current local time: {timestamp}\n\n"
@@ -105,4 +141,5 @@ def build_system_instruction(
         "## Vision Status\n"
         f"- {vision_rule}"
         f"{autonomous_block}"
+        f"{history_block}"
     )

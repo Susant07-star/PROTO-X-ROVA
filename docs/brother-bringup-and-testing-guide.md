@@ -25,14 +25,20 @@ git pull
 
 Then open `.env` in the repository root and verify:
 ```env
-GEMINI_API_KEY=your_real_gemini_api_key
+# Put 1 or MULTIPLE comma-separated Gemini API keys for automatic rate-limit failover!
+GEMINI_API_KEY=AIzaKey1,AIzaKey2,AIzaKey3
 GEMINI_LIVE_MODEL=gemini-4-live
+# Fallback Live models tried automatically ONLY if ALL API keys fail on GEMINI_LIVE_MODEL
+GEMINI_FALLBACK_MODELS=gemini-live-1,gemini-4-live
 ROVA_MODE=hybrid
 AUDIO_INPUT=browser
 AUDIO_OUTPUT=both
 # Set a secret token BEFORE sharing a Cloudflare Tunnel link!
 ROVA_API_TOKEN=pick-a-strong-secret-password
 ```
+> [!TIP]
+> **Automatic Rate-Limit Failover & Context Carry-Over:**
+> If Key #1 hits a rate limit (`429`) or error, ROVA automatically switches to Key #2 → Key #3 on `gemini-4-live` while carrying over your recent conversation & tool history into the new session. Only if **every** API key fails on `gemini-4-live` does ROVA automatically fall back to the next model in `GEMINI_FALLBACK_MODELS` (`gemini-live-1`, etc.) — still keeping your conversation context!
 
 ---
 
