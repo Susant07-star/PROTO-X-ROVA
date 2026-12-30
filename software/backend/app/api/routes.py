@@ -362,6 +362,9 @@ async def _handle_live_ws_json(
         jpeg_b64 = str(data.get("jpeg_b64", ""))
         frame = await services.vision.update_frame_b64(jpeg_b64)
         await services.live.send_video_frame(frame, force=False)
+    elif msg_type == "camera_stop":
+        if services.vision.source == "browser":
+            services.state.update(camera_connected=False)
     elif msg_type == "vision_snapshot":
         jpeg_b64 = data.get("jpeg_b64")
         if jpeg_b64:

@@ -26,6 +26,7 @@ export interface LiveSessionController {
   micLevel: number;
   pttMode: boolean;
   pttHeld: boolean;
+  localSpeakerMuted: boolean;
   cameraActive: boolean;
   cameraFacing: CameraFacing;
   cameraStream: MediaStream | null;
@@ -37,6 +38,7 @@ export interface LiveSessionController {
   toggleMic: () => Promise<void>;
   setPttMode: (enabled: boolean) => void;
   setPttHeld: (held: boolean) => void;
+  toggleLocalSpeakerMute: () => void;
   toggleCamera: () => Promise<void>;
   flipCamera: () => Promise<void>;
   toggleVision: (enabled: boolean) => Promise<void>;
@@ -62,6 +64,7 @@ export function useLiveSession(
   const [micLevel, setMicLevel] = useState(0);
   const [pttMode, setPttModeState] = useState(false);
   const [pttHeld, setPttHeldState] = useState(false);
+  const [localSpeakerMuted, setLocalSpeakerMuted] = useState(false);
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraFacing, setCameraFacing] = useState<CameraFacing>('environment');
   const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
@@ -73,6 +76,7 @@ export function useLiveSession(
   const videoElRef = useRef<HTMLVideoElement | null>(null);
   const cameraStreamRef = useRef<MediaStream | null>(null);
   const pttModeRef = useRef(false);
+  const localSpeakerMutedRef = useRef(false);
   const stateRef = useRef(robotState);
   stateRef.current = robotState;
 
@@ -137,7 +141,9 @@ export function useLiveSession(
       ws.onmessage = (event) => {
         if (!active) return;
         if (event.data instanceof ArrayBuffer) {
-          audioRef.current?.playPcm24k(event.data);
+          if (!localSpeakerMutedRef.current) {
+            audioRef.current?.playPcm24k(event.data);
+          }
           return;
         }
         if (typeof event.data !== 'string') return;
@@ -216,17 +222,22 @@ export function useLiveSession(
     };
   }, []);
 
-  // Periodic ~1 FPS video frame streaming when camera + Live Vision are active
+  // Stream ~1 FPS camera frames to VisionHub whenever Cam is ON (supports 2-phone setup:
+  // Phone A streams camera to /video_feed & Look snapshots; backend gates Gemini vision_enabled).
   useEffect(() => {
     if (!cameraActive) return;
-    const timer = window.setInterval(() => {
-      if (!stateRef.current.vision_enabled) return;
+    const sendFrame = () => {
       const jpeg = captureJpegBase64(videoElRef.current, 640, 0.72);
       if (jpeg) {
         sendJson({ type: 'video_frame', jpeg_b64: jpeg });
       }
-    }, 1000);
-    return () => window.clearInterval(timer);
+    };
+    const initial = window.setTimeout(sendFrame, 350);
+    const timer = window.setInterval(sendFrame, 1000);
+    return () => {
+      window.clearTimeout(initial);
+      window.clearInterval(timer);
+    };
   }, [cameraActive, sendJson]);
 
   const setVideoElement = useCallback((el: HTMLVideoElement | null) => {
@@ -280,7 +291,8 @@ export function useLiveSession(
     if (videoElRef.current) {
       videoElRef.current.srcObject = null;
     }
-  }, []);
+    sendJson({ type: 'camera_stop' });
+  }, [sendJson]);
 
   const startLive = useCallback(
     async (opts?: { visionEnabled?: boolean; autonomousMode?: boolean; goal?: string }) => {
@@ -361,6 +373,17 @@ export function useLiveSession(
     [sendJson],
   );
 
+  const toggleLocalSpeakerMute = useCallback(() => {
+    setLocalSpeakerMuted((prev) => {
+      const next = !prev;
+      localSpeakerMutedRef.current = next;
+      if (next) {
+        audioRef.current?.flushPlayback();
+      }
+      return next;
+    });
+  }, []);
+
   const toggleCamera = useCallback(async () => {
     setLastError(null);
     if (cameraActive) {
@@ -369,10 +392,16 @@ export function useLiveSession(
     }
     try {
       await startCameraInternal(cameraFacing);
+      // Turning the camera ON should also enable Live Vision automatically so Gemini sees you immediately
+      if (!stateRef.current.vision_enabled) {
+        if (!sendJson({ type: 'set_vision_enabled', enabled: true })) {
+          await api.setVisionEnabled(true);
+        }
+      }
     } catch (err) {
       setLastError(err instanceof Error ? err.message : 'Camera unavailable');
     }
-  }, [cameraActive, cameraFacing, startCameraInternal, stopCameraInternal]);
+  }, [cameraActive, cameraFacing, sendJson, startCameraInternal, stopCameraInternal]);
 
   const flipCamera = useCallback(async () => {
     const nextFacing: CameraFacing = cameraFacing === 'environment' ? 'user' : 'environment';
@@ -392,11 +421,12 @@ export function useLiveSession(
       if (!sendJson({ type: 'set_vision_enabled', enabled })) {
         await api.setVisionEnabled(enabled);
       }
-      if (enabled && !cameraActive) {
+      // Only auto-start this device's camera if no other camera (e.g. Phone A / ESP32-CAM) is already live
+      if (enabled && !cameraActive && !stateRef.current.camera_connected) {
         try {
           await startCameraInternal(cameraFacing);
         } catch {
-          // Camera may come from backend ESP32-CAM or user declined
+          // Camera may come from another phone / ESP32-CAM or user declined
         }
       }
     },
@@ -427,11 +457,11 @@ export function useLiveSession(
       if (!sendJson({ type: 'set_autonomous_mode', enabled, goal })) {
         await api.setAutonomous(enabled, goal);
       }
-      if (enabled && !cameraActive) {
+      if (enabled && !cameraActive && !stateRef.current.camera_connected) {
         try {
           await startCameraInternal(cameraFacing);
         } catch {
-          // Ignore if hardware camera is used instead
+          // Ignore if another phone or hardware camera is used instead
         }
       }
     },
@@ -482,6 +512,7 @@ export function useLiveSession(
     micLevel,
     pttMode,
     pttHeld,
+    localSpeakerMuted,
     cameraActive,
     cameraFacing,
     cameraStream,
@@ -493,6 +524,7 @@ export function useLiveSession(
     toggleMic,
     setPttMode,
     setPttHeld,
+    toggleLocalSpeakerMute,
     toggleCamera,
     flipCamera,
     toggleVision,

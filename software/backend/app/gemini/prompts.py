@@ -22,13 +22,24 @@ def load_robot_profile(profile_path: Path) -> str:
         return _DEFAULT_PROFILE
 
 
+_JOINT_KINEMATICS: dict[str, str] = {
+    "LS": "0=raised UP/forward, 90=neutral down/side (home), 180=swung BACKWARD",
+    "RS": "MIRRORED opposite LS! 180=raised UP/forward, 90=neutral down/side (home), 0=swung BACKWARD",
+    "LE": "0=straight (home), 90-180=bent inward/up",
+    "RE": "MIRRORED opposite LE! 180=straight (home), 90-0=bent inward/up",
+    "LW": "90=neutral (home), 0-180=wrist rotation",
+    "RW": "90=neutral (home), 0-180=wrist rotation",
+    "LG": "0=closed, 45=open (home, STRICT MAX 45 deg - NEVER exceed 45)",
+    "RG": "0=closed, 45=open (home, STRICT MAX 45 deg - NEVER exceed 45)",
+}
+
+
 def _format_joint_summary() -> str:
     lines: list[str] = []
     for spec in JOINT_SPECS.values():
-        note = " (STRICT MAX 45 deg - NEVER exceed 45)" if spec.max_angle <= 45 else ""
+        kin = _JOINT_KINEMATICS.get(spec.code, f"home {spec.home} deg")
         lines.append(
-            f"- {spec.code} ({spec.label}): range {spec.min_angle}-{spec.max_angle} deg, "
-            f"home {spec.home} deg{note}"
+            f"- {spec.code} ({spec.label}, {spec.min_angle}-{spec.max_angle} deg): {kin}"
         )
     return "\n".join(lines)
 
@@ -49,11 +60,15 @@ def build_system_instruction(
     joints_block = _format_joint_summary()
 
     vision_rule = (
-        "Live camera frames are streaming (~1 FPS). Use what you actually see to answer "
-        "questions and navigate safely; never hallucinate objects you cannot see."
+        "Live camera streaming is currently ON (~1 FPS). Use what you actually see in incoming "
+        "video frames to answer questions and navigate safely; never hallucinate objects you cannot see. "
+        "Note: the user can toggle Live Vision ON or OFF at any time during this session—trust any "
+        "new video frames you receive and answer naturally without arguing about camera settings."
         if vision_enabled
-        else "Continuous live camera streaming is currently OFF (Voice-Only Mode). "
-        "Do not claim you can see the room unless the user sends an on-demand snapshot."
+        else "Live camera streaming starts OFF (Voice-Only Mode), BUT the user can turn Live Vision ON "
+        "mid-session or send an on-demand snapshot at any time. If you receive new video frames or "
+        "snapshots, you CAN see—describe what you actually see directly without claiming vision is off! "
+        "Only say you cannot see if no recent video frames have arrived."
     )
 
     autonomous_block = ""
@@ -81,8 +96,10 @@ def build_system_instruction(
         "## Physical Capabilities & Safety Limits\n"
         "- 4WD Chassis: `move_robot`, `turn_robot`, and immediate `stop_robot`.\n"
         f"- Named 8-DOF Gestures (`perform_gesture`): {gestures_list}.\n"
-        "- Individual 8-DOF Arm Joints (`set_arm_joint`):\n"
+        "- Individual 8-DOF Arm Joints (`set_arm_joint`) — IMPORTANT: Left & Right arms are MIRRORED:\n"
         f"{joints_block}\n"
+        "  Symmetry examples: Both arms UP/forward -> LS=10 & RS=170 (or `hands_up`); "
+        "Both arms BACKWARD -> LS=180 & RS=0; Both arms DOWN/neutral -> LS=90, LE=0, RS=90, RE=180 (or `hands_down`).\n"
         "- Reminders: use `manage_reminder` to add, list, or dismiss scheduled reminders.\n"
         "- Diagnostics: use `get_robot_status` to check mode, ESP32 links, temps, and joint angles.\n\n"
         "## Vision Status\n"

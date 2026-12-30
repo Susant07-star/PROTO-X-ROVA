@@ -1,16 +1,20 @@
 #include "esp_camera.h"
 #include <WiFi.h>
 
-// ===========================
-// Select camera model in board_config.h
-// ===========================
+// Select camera model in board_config.h (AI-Thinker enabled by default)
 #include "board_config.h"
 
-// ===========================
-// Enter your WiFi credentials
-// ===========================
-const char *ssid = "wifissid";
-const char *password = "wifipass";
+// Network configuration:
+// Copy secrets.example.h -> secrets.h and fill in your WiFi + static IP.
+#if __has_include("secrets.h")
+#include "secrets.h"
+#else
+#include "secrets.example.h"
+#warning "Using secrets.example.h defaults — copy it to secrets.h with your real WiFi & static IP!"
+#endif
+
+const char *ssid = ROVA_WIFI_SSID;
+const char *password = ROVA_WIFI_PASSWORD;
 
 void startCameraServer();
 void setupLedFlash();
@@ -41,33 +45,21 @@ void setup() {
   config.pin_reset = RESET_GPIO_NUM;
   config.xclk_freq_hz = 20000000;
   config.frame_size = FRAMESIZE_QVGA;
-  // config.pixel_format = PIXFORMAT_JPEG;
-  config.pixel_format = PIXFORMAT_RGB565; // fallback
-  config.grab_mode =
-      CAMERA_GRAB_LATEST; // CRITICAL: Ensure we always get the newest frame
+  // Hardware JPEG encoding is required for smooth low-latency MJPEG streaming
+  config.pixel_format = PIXFORMAT_JPEG;
+  config.grab_mode = CAMERA_GRAB_LATEST;
   config.fb_location = CAMERA_FB_IN_PSRAM;
-  config.jpeg_quality = 14; // Lower quality (higher number) = Faster transfer
-  config.fb_count = 2;      // Double buffer for speed
+  config.jpeg_quality = 14;
+  config.fb_count = 2;
 
-  // if PSRAM IC present, init with UXGA resolution and higher JPEG quality
-  //                      for larger pre-allocated frame buffer.
-  if (config.pixel_format == PIXFORMAT_JPEG) {
-    if (psramFound()) {
-      config.jpeg_quality = 10;
-      config.fb_count = 2;
-      config.grab_mode = CAMERA_GRAB_LATEST;
-    } else {
-      // Limit the frame size when PSRAM is not available
-      config.frame_size = FRAMESIZE_SVGA;
-      config.fb_location = CAMERA_FB_IN_DRAM;
-    }
-  } else {
-    // Best option for face detection/recognition
-    // config.frame_size = FRAMESIZE_240X240; // Was forcing square for FaceID
-    config.frame_size = FRAMESIZE_QVGA; // Force standard aspect ratio for YOLO
-#if CONFIG_IDF_TARGET_ESP32S3
+  if (psramFound()) {
+    config.jpeg_quality = 12;
     config.fb_count = 2;
-#endif
+    config.grab_mode = CAMERA_GRAB_LATEST;
+  } else {
+    config.frame_size = FRAMESIZE_QVGA;
+    config.fb_location = CAMERA_FB_IN_DRAM;
+    config.fb_count = 1;
   }
 
 #if defined(CAMERA_MODEL_ESP_EYE)
@@ -75,24 +67,19 @@ void setup() {
   pinMode(14, INPUT_PULLUP);
 #endif
 
-  // camera init
   esp_err_t err = esp_camera_init(&config);
   if (err != ESP_OK) {
-    Serial.printf("Camera init failed with error 0x%x", err);
+    Serial.printf("Camera init failed with error 0x%x\n", err);
     return;
   }
 
   sensor_t *s = esp_camera_sensor_get();
-  // initial sensors are flipped vertically and colors are a bit saturated
   if (s->id.PID == OV3660_PID) {
-    s->set_vflip(s, 1);       // flip it back
-    s->set_brightness(s, 1);  // up the brightness just a bit
-    s->set_saturation(s, -2); // lower the saturation
+    s->set_vflip(s, 1);
+    s->set_brightness(s, 1);
+    s->set_saturation(s, -2);
   }
-  // drop down frame size for higher initial frame rate
-  if (config.pixel_format == PIXFORMAT_JPEG) {
-    s->set_framesize(s, FRAMESIZE_QVGA);
-  }
+  s->set_framesize(s, FRAMESIZE_QVGA);
 
 #if defined(CAMERA_MODEL_M5STACK_WIDE) || defined(CAMERA_MODEL_M5STACK_ESP32CAM)
   s->set_vflip(s, 1);
@@ -103,23 +90,21 @@ void setup() {
   s->set_vflip(s, 1);
 #endif
 
-// Setup LED FLash if LED pin is defined in camera_pins.h
 #if defined(LED_GPIO_NUM)
   setupLedFlash();
 #endif
 
   // --- STATIC IP CONFIGURATION ---
-  IPAddress local_IP(192, 168, 137, 112);
-  IPAddress gateway(192, 168, 137, 1);
+  IPAddress local_IP(ROVA_CAM_IP_1, ROVA_CAM_IP_2, ROVA_CAM_IP_3, ROVA_CAM_IP_4);
+  IPAddress gateway(ROVA_CAM_GW_1, ROVA_CAM_GW_2, ROVA_CAM_GW_3, ROVA_CAM_GW_4);
   IPAddress subnet(255, 255, 255, 0);
 
   Serial.print("Configuring Static IP: ");
   Serial.println(local_IP);
 
   if (!WiFi.config(local_IP, gateway, subnet)) {
-    Serial.println("STA Failed to configure");
+    Serial.println("STA Failed to configure static IP");
   }
-  // -------------------------------
 
   WiFi.begin(ssid, password);
   WiFi.setSleep(false);
@@ -129,17 +114,15 @@ void setup() {
     delay(500);
     Serial.print(".");
   }
-  Serial.println("");
-  Serial.println("WiFi connected");
+  Serial.println("\nWiFi connected");
 
   startCameraServer();
 
-  Serial.print("Camera Ready! Use 'http://");
+  Serial.print("Camera Ready! Stream URL: http://");
   Serial.print(WiFi.localIP());
-  Serial.println("' to connect");
+  Serial.println(":81/stream");
 }
 
 void loop() {
-  // Do nothing. Everything is done in another task by the web server
   delay(10000);
 }

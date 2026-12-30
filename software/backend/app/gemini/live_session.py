@@ -332,6 +332,12 @@ class GeminiLiveManager:
             self._state.update(vision_enabled=False, autonomous_mode=False, autonomous_goal="")
         else:
             self._state.update(vision_enabled=flag)
+
+        # If Vision was just enabled mid-session and a camera frame already exists, push it right away
+        if flag and self.is_connected:
+            frame = self._vision.get_latest_frame()
+            if frame is not None:
+                await self.send_video_frame(frame, force=True)
         return flag
 
     async def set_autonomous_mode(self, enabled: bool, goal: str = "") -> tuple[bool, str]:

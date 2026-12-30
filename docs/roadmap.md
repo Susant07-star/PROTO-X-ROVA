@@ -17,7 +17,7 @@ To keep **PROTO-X-ROVA v2** clean, reliable, and free of AI code bloat, developm
 | **Phase 1** | Core Backend, Safety HAL, Simulator & Control API | Runnable FastAPI control backend + simulated 4WD/8-DOF robot + ESP32 TCP bridges (`:4000`, `:4001`) + VisionHub + Pytest suite | ✅ Done |
 | **Phase 2** | Gemini Live Brain, Dual Audio Router, Vision & Autonomous Engine | Working online Gemini Live (`gemini-4-live` / `gemini-live-1`, `v1beta`), Dual Speaker Routing (`Phone/Robot/Both`), Voice-Only ↔ Live Vision toggle, Autonomous Mode, and `NON_BLOCKING` tools | ✅ Done |
 | **Phase 3** | React + TypeScript + Tailwind Dashboard & 2D Simulator | Single-origin demo-ready Web Dashboard served by FastAPI (`:8080`) for Laptop & Phone (Voice/Vision studio, 2D Simulator, Touch D-pad, 8-DOF Sliders, Gestures, E-STOP) | ✅ Done |
-| **Phase 4** | ESP32 Firmware Polish, Local HTTPS & Hardware Bring-Up | Clean `secrets.h` firmware config, chassis motor watchdog + IR obstacle stop, ESP32-CAM JPEG fix, HTTPS cert verification, and physical robot bring-up | ⬜ Pending |
+| **Phase 4** | ESP32 Firmware Polish, Local HTTPS & Hardware Bring-Up | Clean `secrets.h` firmware config, chassis motor watchdog + IR obstacle stop, ESP32-CAM JPEG fix, HTTPS cert verification, and physical robot bring-up | ✅ Done |
 
 ---
 
@@ -123,7 +123,7 @@ To keep **PROTO-X-ROVA v2** clean, reliable, and free of AI code bloat, developm
 - `software/tools/arm_calibration.py` — Add safety warnings & `LG`/`RG <= 45°` clamp guardrail
 
 ### Mandatory Phase 4 Test Gate (Final Release Sign-Off)
-- [ ] Pure-Python TLS test: `python software/tools/generate_cert.py` generates a valid SAN certificate/key and Uvicorn boots cleanly over `https://`.
-- [ ] Full automated suite (`pytest software/backend/tests -v` + `npm run typecheck` + `npm run build`) passes **100%**.
-- [ ] `scripts/setup.ps1` and `scripts/start.ps1` pass syntax & dry checks, and all firmware sketches stay compliant with Arduino IDE folder-name rules & ESP32 Core v3.x (`ledcAttach`).
-- [ ] Hardware bring-up verification checklist ready for your brothers (`motor_test.ino` → `arm_calibration.py` → live hybrid test on 2.4 GHz hotspot).
+- [x] Pure-Python TLS test: `python software/tools/generate_cert.py` generates a valid SAN certificate/key and Uvicorn boots cleanly over `https://`.
+- [x] Full automated suite (`pytest software/backend/tests -v` + `npm run typecheck` + `npm run build`) passes **100%**.
+- [x] `scripts/setup.ps1` and `scripts/start.ps1` pass syntax & dry checks, and all firmware sketches stay compliant with Arduino IDE folder-name rules & ESP32 Core v3.x (`ledcAttach`).
+- [x] Hardware bring-up verification checklist ready for your brothers (`motor_test.ino` → `arm_calibration.py` → live hybrid test on 2.4 GHz hotspot).

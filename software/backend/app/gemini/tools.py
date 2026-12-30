@@ -64,7 +64,12 @@ def build_gemini_tools() -> list[types.Tool]:
         ),
         types.FunctionDeclaration(
             name="set_arm_joint",
-            description="Move one 8-DOF arm servo joint smoothly to a safe target angle (LG/RG max 45 deg).",
+            description=(
+                "Move one 8-DOF arm servo joint smoothly to a safe target angle (LG/RG max 45 deg). "
+                "CRITICAL MIRRORING: LS 0=up/forward, 90=neutral, 180=backward; "
+                "RS is MIRRORED (180=up/forward, 90=neutral, 0=backward). "
+                "LE 0=straight, 90-180=bent; RE is MIRRORED (180=straight, 90-0=bent)."
+            ),
             behavior=types.Behavior.NON_BLOCKING,
             parameters=types.Schema(
                 type=types.Type.OBJECT,

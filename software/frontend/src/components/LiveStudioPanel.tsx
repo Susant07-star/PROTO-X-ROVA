@@ -67,8 +67,8 @@ export function LiveStudioPanel({ state, live }: LiveStudioPanelProps) {
     void live.toggleAutonomous(!state.autonomous_mode, goalInput.trim());
   };
 
-  const showRemoteMjpeg =
-    !live.cameraActive && state.camera_connected && state.camera_source !== 'browser';
+  // Show remote /video_feed whenever another phone (2-phone setup) or ESP32-CAM is streaming
+  const showRemoteMjpeg = !live.cameraActive && state.camera_connected;
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-3">
@@ -270,8 +270,38 @@ export function LiveStudioPanel({ state, live }: LiveStudioPanelProps) {
               </div>
             </div>
 
+            <div className="flex items-center justify-between gap-2">
+              <span className="flex items-center gap-1.5 text-xs text-slate-400">
+                <VolumeX className="h-3.5 w-3.5" /> This Device
+              </span>
+              <div className="grid grid-cols-2 gap-1 rounded-lg bg-[#1F2A35] p-0.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (live.localSpeakerMuted) live.toggleLocalSpeakerMute();
+                  }}
+                  className={`rounded-md px-3 py-1 text-xs font-medium transition ${
+                    !live.localSpeakerMuted ? 'bg-cyan-500 text-slate-950' : 'text-slate-300'
+                  }`}
+                >
+                  Audio On
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!live.localSpeakerMuted) live.toggleLocalSpeakerMute();
+                  }}
+                  className={`rounded-md px-3 py-1 text-xs font-medium transition ${
+                    live.localSpeakerMuted ? 'bg-amber-400 text-slate-950' : 'text-slate-300'
+                  }`}
+                >
+                  Mute Phone
+                </button>
+              </div>
+            </div>
+
             <p className="text-[11px] text-slate-500">
-              During robot motion, voice plays on Phone speaker to protect ESP32.
+              During motion, speech plays on Phone speaker. Mute camera-only phone in 2-phone mode.
             </p>
           </div>
         )}

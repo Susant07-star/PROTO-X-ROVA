@@ -74,6 +74,18 @@ To unlock **Phone Microphone & Phone Webcam** directly on your local WiFi/hotspo
    - Because it is a self-signed certificate, Chrome/Safari shows a one-time *"Connection is not private"* warning → tap **Advanced → Proceed**.
    - Phone microphone and camera now stream directly over secure `wss://` to your laptop!
 
+### Two-Phone Setup (Phone A = Camera on Robot, Phone B = Mic & Controller)
+ROVA natively supports splitting camera and controls across two separate phones (or a phone + laptop) at the same time:
+1. **Phone A (Mounted on the Robot's Head/Chest):**
+   - Open `https://<LAPTOP_IP>:8080` (or the remote tunnel URL).
+   - Tap **`Cam`** (and optionally flip to rear camera).
+   - Open the Audio drawer (`Sliders` icon) → tap **`Mute Phone`** under **This Device** so Phone A stays silent and causes zero echo *(or leave it unmuted if you want Phone A to act as an onboard speaker!)*.
+   - Do **not** turn on Mic on Phone A.
+2. **Phone B (Controller in Your Hand — or Your Remote Laptop):**
+   - Open the same URL.
+   - You immediately see Phone A's live camera preview right inside **Live Studio**!
+   - Tap **`Start Live`** to talk using Phone B's microphone, tap **`Vision`** for continuous 1 FPS AI vision, or tap **`Look`** anytime to send Phone A's current frame to Gemini!
+
 ---
 
 ## 4. Option B — Trusted HTTPS & Remote Control From Far Away
